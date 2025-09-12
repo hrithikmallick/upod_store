@@ -1,0 +1,28 @@
+# React + Vite
+
+This project uses [Vite](https://vitejs.dev/) to set up a fast development environment for React with Hot Module Replacement (HMR) and ESLint integration.
+
+## Features
+
+- ⚛️ **React** with modern JSX and hooks
+- ⚡ **Vite** for lightning-fast bundling and dev server
+- 🔁 **Fast Refresh** via Vite's HMR
+- 🧹 **ESLint** with basic recommended rules
+
+## Available Plugins
+
+You can choose between two official Vite plugins for React:
+
+- [`@vitejs/plugin-react`](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react)  
+  Uses [Babel](https://babeljs.io/) for Fast Refresh
+
+- [`@vitejs/plugin-react-swc`](https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react-swc)  
+  Uses [SWC](https://swc.rs/) for faster builds with Rust-based compilation
+
+## Development
+
+To start the development server:
+
+```bash
+npm install
+npm run dev
