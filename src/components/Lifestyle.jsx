@@ -228,10 +228,11 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
             <div className="fixed top-10/11 right-1 transform -translate-y-1/2 z-50">
               <button
                 onClick={() => navigate("/categories")}
-                className="bg-white text-black px-3 py-4 rounded-full shadow-lg hover:bg-gray-300 transform hover:scale-110 transition-transform duration-300"
+                className="bg-white text-black w-16 h-16 flex items-center justify-center rounded-full shadow-lg hover:bg-gray-300 transform hover:scale-110 transition-transform duration-300"
               >
                 Shop
               </button>
+
             </div>
           </div>
         </>

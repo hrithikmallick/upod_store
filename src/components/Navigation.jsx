@@ -32,21 +32,6 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
 
           {/* Desktop Menu */}
           <div className="hidden md:flex items-center space-x-6">
-            {/* {pages.map((page) => (
-              <motion.button
-                key={page}
-                whileHover={{ scale: 1.1 }}
-                onClick={() => setCurrentPage(page)}
-                className={`relative px-3 py-2 text-white font-medium transition-all 
-                  ${currentPage === page
-                    ? "after:w-full"
-                    : "hover:after:w-full"} 
-                  after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[2px] 
-                  after:bg-white after:w-0 after:transition-all after:duration-300`}
-              >
-                {page.charAt(0).toUpperCase() + page.slice(1)}
-              </motion.button>
-            ))} */}
             {pages.map((page) => (
               <motion.button
                 key={page}
@@ -56,11 +41,11 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
                   navigate(page === "home" ? `/${isLifestyle ? "lifestyle" : "categories"}` : `/${page}`);
                 }}
                 className={`relative px-3 py-2 text-white font-medium transition-all 
-      ${currentPage === page
+                       ${currentPage === page
                     ? "after:w-full"
                     : "hover:after:w-full"} 
-      after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[2px] 
-      after:bg-white after:w-0 after:transition-all after:duration-300`}
+                      after:content-[''] after:absolute after:left-0 after:bottom-0 after:h-[2px] 
+                    after:bg-white after:w-0 after:transition-all after:duration-300`}
               >
                 {page.charAt(0).toUpperCase() + page.slice(1)}
               </motion.button>
@@ -114,8 +99,8 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
               <button
                 key={page}
                 onClick={() => {
-                  setCurrentPage(page);
-                  setIsMenuOpen(false);
+                  // setCurrentPage(page);
+                  navigate(page === "home" ? `/${isLifestyle ? "lifestyle" : "categories"}` : `/${page}`);
                 }}
                 className={`block w-full text-left px-3 py-2 rounded-md text-white font-medium transition-all 
                   ${currentPage === page ? "bg-orange-800 text-orange-600" : "hover:bg-white/20"}`}

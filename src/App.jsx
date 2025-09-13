@@ -3,6 +3,7 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
+  useLocation,
 } from "react-router-dom";
 import Navigation from "./components/Navigation.jsx";
 import HomePage from "./components/HomePage.jsx";
@@ -14,6 +15,30 @@ import CheckoutPage from "./components/CheckoutPage.jsx";
 import OrderConfirmationPage from "./components/OrderConfirmationPage.jsx";
 import LifestylePage from "./components/Lifestyle.jsx";
 import { Toaster } from "react-hot-toast";
+
+const BodyBackgroundHandler = () => {
+  const location = useLocation();
+
+  useEffect(() => {
+    if (location.pathname.startsWith("/lifestyle")) {
+      document.body.classList.add("bg-black");
+      document.body.classList.remove(
+        "bg-gradient-to-br",
+        "from-orange-50",
+        "to-yellow-50"
+      );
+    } else {
+      document.body.classList.remove("bg-black");
+      document.body.classList.add(
+        "bg-gradient-to-br",
+        "from-orange-50",
+        "to-yellow-50"
+      );
+    }
+  }, [location]);
+
+  return null; // nothing to render
+};
 
 const App = () => {
   const [currentProduct, setCurrentProduct] = useState(null);
@@ -72,6 +97,9 @@ const App = () => {
 
   return (
     <Router>
+      {/* ✅ This handles body background automatically */}
+      <BodyBackgroundHandler />
+
       <Toaster position="top-right" reverseOrder={false} />
 
       <Routes>
@@ -79,10 +107,7 @@ const App = () => {
           path="/"
           element={<HomePage setCurrentCategory={setLastCategory} />}
         />
-        <Route
-          path="*"
-          element={<Navigation cartCount={cartCount} />}
-        />
+        <Route path="*" element={<Navigation cartCount={cartCount} />} />
       </Routes>
 
       <Routes>
@@ -95,8 +120,7 @@ const App = () => {
           element={<LifestylePage setCurrentCategory={setLastCategory} />}
         />
         <Route
-          // path="/products/:category"
-           path="/:prefix/products/:category"
+          path="/:prefix/products/:category"
           element={
             <ProductsPage
               setCurrentProduct={setCurrentProduct}
@@ -127,9 +151,9 @@ const App = () => {
             />
           }
         />
-        <Route path="/checkout" element={<CheckoutPage cart={cart} />} />
+        <Route path="/:prefix/checkout" element={<CheckoutPage cart={cart} />} />
         <Route
-          path="/order-confirmation"
+          path="/:prefix/order-confirmation"
           element={<OrderConfirmationPage clearCart={clearCart} />}
         />
       </Routes>

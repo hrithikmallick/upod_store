@@ -154,10 +154,11 @@ const products = {
   ],
 
   'tshirts': [
-    { id: 17, name: 'Oversized T-Shirt', price: 25.99, emoji: '👕', size: 'XL', description: 'Trendy oversized cotton tee for casual wear.', category: 'tshirts' },
-    { id: 18, name: 'Graphic Tee', price: 22.49, emoji: '👕', size: 'M', description: 'Cool printed graphic tee, soft cotton material.', category: 'tshirts' },
-    { id: 19, name: 'Plain White Tee', price: 19.99, emoji: '👕', size: 'S', description: 'Classic white cotton tee, must-have wardrobe essential.', category: 'tshirts' },
-    { id: 20, name: 'Striped T-Shirt', price: 27.99, emoji: '👕', size: 'L', description: 'Stylish striped t-shirt with slim fit design.', category: 'tshirts' }
+    { id: 17, name: 'Oversized T-Shirt', price: 500, emoji: '👕', size: 'XL', description: 'Trendy oversized cotton tee for casual wear.', category: 'tshirts' },
+    { id: 18, name: 'Graphic Tee', price: 450, emoji: '👕', size: 'M', description: 'Cool printed graphic tee, soft cotton material.', category: 'tshirts' },
+    { id: 19, name: 'Plain White Tee', price: 850, emoji: '👕', size: 'S', description: 'Classic white cotton tee, must-have wardrobe essential.', category: 'tshirts' },
+    { id: 20, name: 'Striped T-Shirt', price: 5000, emoji: '👕', size: 'L', description: 'Stylish striped t-shirt with slim fit design.', category: 'tshirts' },
+    
   ],
 
   'shirts': [
