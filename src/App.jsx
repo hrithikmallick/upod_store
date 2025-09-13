@@ -3,7 +3,11 @@ import {
   BrowserRouter as Router,
   Routes,
   Route,
+  Outlet,
 } from "react-router-dom";
+import { Toaster } from "react-hot-toast";
+
+// Customer Components
 import Navigation from "./components/Navigation.jsx";
 import HomePage from "./components/HomePage.jsx";
 import CategoriesPage from "./components/CategoriesPage.jsx";
@@ -13,11 +17,19 @@ import CartPage from "./components/CartPage.jsx";
 import CheckoutPage from "./components/CheckoutPage.jsx";
 import OrderConfirmationPage from "./components/OrderConfirmationPage.jsx";
 import LifestylePage from "./components/Lifestyle.jsx";
-import { Toaster } from "react-hot-toast";
+
+// Admin Components
+import AdminPanel from "./components/admin/AdminPanel.jsx";
+import AdminProductForm from "./components/admin/ProductForm.jsx";
+import AdminProductList from "./components/admin/ProductList.jsx"; 
+import AdminUpdateProduct from "./components/admin/UpdateProduct.jsx";
+
+import AdminOrderList from "./components/admin/OrderList.jsx";
 
 const App = () => {
   const [currentProduct, setCurrentProduct] = useState(null);
 
+  // Cart state with persistence
   const [cart, setCart] = useState(() => {
     const savedCart = localStorage.getItem("cart");
     return savedCart ? JSON.parse(savedCart) : [];
@@ -75,63 +87,79 @@ const App = () => {
       <Toaster position="top-right" reverseOrder={false} />
 
       <Routes>
+        {/* ---------------- CUSTOMER ROUTES ---------------- */}
         <Route
-          path="/"
-          element={<HomePage setCurrentCategory={setLastCategory} />}
-        />
-        <Route
-          path="*"
-          element={<Navigation cartCount={cartCount} />}
-        />
-      </Routes>
+          element={
+            <>
+              <Navigation cartCount={cartCount} />
+              <Outlet />
+            </>
+          }
+        >
+          <Route
+            path="/"
+            element={<HomePage setCurrentCategory={setLastCategory} />}
+          />
+          <Route
+            path="/categories"
+            element={<CategoriesPage setCurrentCategory={setLastCategory} />}
+          />
+          <Route
+            path="/lifestyle"
+            element={<LifestylePage setCurrentCategory={setLastCategory} />}
+          />
+          <Route
+            path="/:prefix/products/:category"
+            element={
+              <ProductsPage
+                setCurrentProduct={setCurrentProduct}
+                setCurrentCategory={(cat) => {
+                  setLastCategory(cat);
+                  localStorage.setItem("lastCategory", cat);
+                }}
+              />
+            }
+          />
+          <Route
+            path="/:prefix/products/:category/:productId"
+            element={
+              <ProductDetailsPage
+                currentProduct={currentProduct}
+                addToCart={addToCart}
+              />
+            }
+          />
+          <Route
+            path="/:prefix/cart"
+            element={
+              <CartPage
+                cart={cart}
+                updateCartQuantity={updateCartQuantity}
+                removeFromCart={removeFromCart}
+                lastCategory={lastCategory}
+              />
+            }
+          />
+          <Route path="/checkout" element={<CheckoutPage cart={cart} />} />
+          <Route
+            path="/order-confirmation"
+            element={<OrderConfirmationPage clearCart={clearCart} />}
+          />
+        </Route>
 
-      <Routes>
-        <Route
-          path="/categories"
-          element={<CategoriesPage setCurrentCategory={setLastCategory} />}
-        />
-        <Route
-          path="/lifestyle"
-          element={<LifestylePage setCurrentCategory={setLastCategory} />}
-        />
-        <Route
-          // path="/products/:category"
-           path="/:prefix/products/:category"
-          element={
-            <ProductsPage
-              setCurrentProduct={setCurrentProduct}
-              setCurrentCategory={(cat) => {
-                setLastCategory(cat);
-                localStorage.setItem("lastCategory", cat);
-              }}
-            />
-          }
-        />
-        <Route
-          path="/:prefix/products/:category/:productId"
-          element={
-            <ProductDetailsPage
-              currentProduct={currentProduct}
-              addToCart={addToCart}
-            />
-          }
-        />
-        <Route
-          path="/:prefix/cart"
-          element={
-            <CartPage
-              cart={cart}
-              updateCartQuantity={updateCartQuantity}
-              removeFromCart={removeFromCart}
-              lastCategory={lastCategory}
-            />
-          }
-        />
-        <Route path="/checkout" element={<CheckoutPage cart={cart} />} />
-        <Route
-          path="/order-confirmation"
-          element={<OrderConfirmationPage clearCart={clearCart} />}
-        />
+        {/* ---------------- ADMIN ROUTES ---------------- */}
+        <Route path="/admin" element={<AdminPanel />}>
+          {/* Product Management */}
+          <Route path="products" element={<AdminProductList />} /> {/* list */}
+          <Route path="products/create" element={<AdminProductForm />} />{" "}
+          {/* create */}
+          <Route
+            path="products/update/:id"
+            element={<AdminUpdateProduct />}
+          />{" "}
+          {/* update */}
+          <Route path="orders" element={<AdminOrderList />} />
+        </Route>
       </Routes>
     </Router>
   );
