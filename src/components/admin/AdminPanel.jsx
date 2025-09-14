@@ -232,8 +232,8 @@ const AdminPanel = ({ adminData, onLogout }) => {
       </div>
       
       <nav style={{ marginBottom: '20px' }}>
-        <a 
-          href="/admin/products" 
+        <Link 
+          to="/admin/products" 
           style={{ 
             marginRight: '10px',
             color: '#007bff',
@@ -244,10 +244,10 @@ const AdminPanel = ({ adminData, onLogout }) => {
           onMouseOut={(e) => e.target.style.textDecoration = 'none'}
         >
           Product List
-        </a>
+        </Link>
         <span style={{ margin: '0 10px', color: '#666' }}>|</span>
-        <a 
-          href="/admin/orders" 
+        <Link 
+          to="/admin/orders" 
           style={{ 
             marginLeft: '10px',
             color: '#007bff',
@@ -258,7 +258,7 @@ const AdminPanel = ({ adminData, onLogout }) => {
           onMouseOut={(e) => e.target.style.textDecoration = 'none'}
         >
           Go to Order List
-        </a>
+        </Link>
       </nav>
       
       <hr style={{ 
