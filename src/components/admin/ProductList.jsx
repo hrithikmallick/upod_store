@@ -405,7 +405,7 @@ export default function ProductList() {
                           <i className="fas fa-eye me-1"></i>View
                         </button>
                         <Link
-                          to={`/admin/update-product/${product.id}`}
+                          to={`/admin/products/update/${product.id}`}
                           className="btn btn-sm btn-outline-primary mb-1"
                           title="Edit Product"
                         >
