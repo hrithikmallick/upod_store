@@ -21,6 +21,13 @@ export const placeOrder = (page) => page.getByRole('button', { name: 'Place Orde
 
 export const savedCart = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('cart')));
 
+export async function signIn(page) {
+  await page.goto('/admin/orders');
+  await page.getByLabel('Access key').fill(ADMIN_KEY);
+  await page.getByRole('button', { name: 'Login' }).click();
+  await expect(page.getByRole('heading', { name: 'Admin Panel' })).toBeVisible();
+}
+
 export async function addToCart(page, path) {
   await page.goto(path);
   await page.getByRole('button', { name: 'Add to Cart' }).click();

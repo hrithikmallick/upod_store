@@ -1,15 +1,8 @@
 // Runs against the real API Worker and its local D1 database.
 import { expect, test } from '@playwright/test';
-import { ADMIN_KEY, addToCart, buyer, fillCheckout, placeOrder, recordKeys, savedCart } from './helpers.js';
+import { addToCart, buyer, fillCheckout, placeOrder, recordKeys, savedCart, signIn } from './helpers.js';
 
-const POTS = '/categories/products/home-garden/101';
-
-async function signIn(page) {
-  await page.goto('/admin/orders');
-  await page.getByLabel('Access key').fill(ADMIN_KEY);
-  await page.getByRole('button', { name: 'Login' }).click();
-  await expect(page.getByRole('heading', { name: 'Admin Panel' })).toBeVisible();
-}
+const POTS = '/lifestyle/products/home-garden/101';
 
 test('shopper browses, orders with Cash on Delivery, and the admin confirms it', async ({ page, context }) => {
   const problems = [];
@@ -17,11 +10,15 @@ test('shopper browses, orders with Cash on Delivery, and the admin confirms it',
   page.on('pageerror', (error) => problems.push(String(error)));
 
   await page.goto('/');
-  await page.getByRole('button', { name: /Explore Now/ }).click();
+  await page.getByRole('link', { name: 'Shop now' }).click();
+  await expect(page).toHaveURL(/\/shop$/);
+  await page.locator('main').getByRole('link', { name: /Lifestyle/ }).click();
+  await expect(page).toHaveURL(/\/lifestyle$/);
+  await expect(page.getByTestId('curtain')).toHaveCount(0);
   const card = page.getByRole('link', { name: /Home & Garden/ });
   await expect(card).toContainText('4 Products');
   await card.click();
-  await expect(page).toHaveURL(/\/categories\/products\/home-garden$/);
+  await expect(page).toHaveURL(/\/lifestyle\/products\/home-garden$/);
   await expect(page.getByRole('heading', { name: 'Home & Garden' })).toBeVisible();
   await expect(page.locator('.product-card')).toHaveCount(4);
 
@@ -31,7 +28,7 @@ test('shopper browses, orders with Cash on Delivery, and the admin confirms it',
   await expect(page.getByRole('heading', { name: 'Bamboo Plant Pots' })).toBeVisible();
   await page.getByRole('button', { name: 'Add to Cart' }).click();
 
-  await page.getByRole('button', { name: /^Cart/ }).click();
+  await page.getByRole('link', { name: /^Cart/ }).click();
   await page.getByRole('button', { name: /Increase quantity/ }).click();
   await expect(page.getByTestId('quantity')).toHaveText('2');
   await page.reload();
@@ -55,10 +52,10 @@ test('shopper browses, orders with Cash on Delivery, and the admin confirms it',
 
   // A reload and a new tab show the same stored order, and no personal details were kept in the browser.
   await page.reload();
-  await expect(page.getByText(`Order #${code}`)).toBeVisible();
+  await expect(page.getByText(code)).toBeVisible();
   const tab = await context.newPage();
   await tab.goto(page.url());
-  await expect(tab.getByText(`Order #${code}`)).toBeVisible();
+  await expect(tab.getByText(code)).toBeVisible();
   await expect(tab.getByText('Bamboo Plant Pots x 2')).toBeVisible();
   await expect(tab.getByText(/Cash on Delivery: please pay ₹49\.98/)).toBeVisible();
   const stored = await page.evaluate(() => JSON.stringify({ ...localStorage, ...sessionStorage }));
@@ -67,17 +64,17 @@ test('shopper browses, orders with Cash on Delivery, and the admin confirms it',
 
   await signIn(page);
   const row = page.getByRole('row').filter({ hasText: code });
-  await expect(row).toContainText('PLACED');
+  await expect(row).toContainText('Pending Confirmation');
   await expect(row).toContainText('₹49.98');
   await row.getByRole('button', { name: 'View' }).click();
   await expect(page.locator('.swal2-popup')).toContainText('1 Test Road');
   await page.getByRole('button', { name: 'Close', exact: true }).click();
-  await row.getByRole('button', { name: 'Update' }).click();
-  await page.getByLabel('Status:', { exact: true }).selectOption('CONFIRMED');
-  await page.getByRole('button', { name: 'Update Status' }).click();
-  await expect(page.getByText('Order updated successfully')).toBeVisible();
+  await row.getByRole('button', { name: 'Confirm' }).click();
+  await page.getByRole('button', { name: 'Confirm order' }).click();
+  await expect(page.getByText(`Order ${code} is confirmed`)).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect(row).toContainText('CONFIRMED');
+  await expect(row).toContainText('Confirmed');
+  await expect(row.getByRole('button', { name: 'Confirm' })).toHaveCount(0);
 
   expect(problems).toEqual([]);
 });
@@ -129,7 +126,7 @@ test('a double click places one order', async ({ page }) => {
   expect(keys).toHaveLength(1);
 });
 
-test('admin creates a product with a photo, edits it, and hides and restores it', async ({ page }) => {
+test('admin creates a product with a photo, edits it, hides and restores it, and deletes it', async ({ page }) => {
   await signIn(page);
   const name = `E2E Mug ${Date.now()}`;
   await page.goto('/admin/products/create');
@@ -137,7 +134,7 @@ test('admin creates a product with a photo, edits it, and hides and restores it'
   await page.getByLabel('Category', { exact: true }).selectOption({ label: 'Kitchen' });
   await page.getByLabel('Price', { exact: true }).fill('100.10');
   await page.getByLabel('Discount Percentage (%)').fill('10');
-  await page.getByLabel('Stock').fill('3');
+  await page.getByLabel('Stock', { exact: true }).fill('3');
   await page.getByLabel('Emoji').fill('☕');
   await page.getByLabel('Product Image').setInputFiles('src/assets/img/hero.jpg');
   const upload = page.waitForRequest((request) => request.url().endsWith('/image'));
@@ -159,27 +156,29 @@ test('admin creates a product with a photo, edits it, and hides and restores it'
   await page.evaluate((path) => fetch(path, {
     method: 'PATCH', headers: { 'Content-Type': 'application/json', 'X-UPOD-Request': '1' }, body: '{"stock":2,"expected_stock":3}',
   }), `/api/admin/products/${id}`);
-  await page.getByLabel('Stock').fill('9');
+  await page.getByLabel('Stock', { exact: true }).fill('9');
   await page.getByRole('button', { name: 'Update Product', exact: true }).click();
   await expect(page.getByText('The stock changed to 2')).toBeVisible();
   await page.getByRole('button', { name: 'OK' }).click();
-  await page.getByLabel('Stock').fill('7');
+  await page.getByLabel('Stock', { exact: true }).fill('7');
   await page.getByRole('button', { name: 'Update Product', exact: true }).click();
   await expect(page).toHaveURL(/\/admin\/products$/);
 
   await page.getByLabel('Search products').fill(name);
-  await row.getByRole('button', { name: 'Deactivate' }).click();
-  await page.getByRole('button', { name: 'Yes, deactivate it!' }).click();
+  await row.getByRole('button', { name: 'Hide' }).click();
+  await page.getByRole('button', { name: 'Yes, hide it' }).click();
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect(row).toContainText('inactive');
+  await expect(row).toContainText('hidden');
   expect((await page.request.get(`/api/products/${id}`)).status()).toBe(404);
-  await row.getByRole('button', { name: 'Activate' }).click();
-  await page.getByRole('button', { name: 'Yes, activate it!' }).click();
+  await row.getByRole('button', { name: 'Show' }).click();
+  await page.getByRole('button', { name: 'Yes, show it' }).click();
   await page.getByRole('button', { name: 'OK' }).click();
-  await expect(row.getByRole('button', { name: 'Deactivate' })).toBeVisible();
+  await expect(row.getByRole('button', { name: 'Hide' })).toBeVisible();
 
-  // Leave the shop as it was found.
-  await page.evaluate((path) => fetch(path, { method: 'DELETE', headers: { 'X-UPOD-Request': '1' } }), `/api/admin/products/${id}`);
+  await row.getByRole('button', { name: 'Delete' }).click();
+  await page.getByRole('button', { name: 'Yes, delete it' }).click();
+  await page.getByRole('button', { name: 'OK' }).click();
+  await expect(row).toHaveCount(0);
 });
 
 test('admin manages categories and returns to sign-in when the session ends', async ({ page, context }) => {

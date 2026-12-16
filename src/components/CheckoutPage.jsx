@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, formatPaise, saveOrderToken } from "../api.js";
-import { Link, useNavigate, useLocation } from "react-router-dom";
+import { lineKey } from "../cart.js";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, PackageCheck } from "lucide-react";
 import { OrderTotals, PageHeading, StatePanel } from "./ShopUI.jsx";
 
@@ -9,6 +10,7 @@ const PENDING = "upod:checkout";
 const CART_ERRORS = {
   price_changed: "A price changed.",
   out_of_stock: "There is not enough stock for an item in your cart.",
+  size_unavailable: "A size in your cart is no longer available.",
   product_unavailable: "An item in your cart is no longer available.",
 };
 
@@ -26,11 +28,7 @@ async function idempotencyKey(order) {
 
 const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear } }) => {
   const navigate = useNavigate();
-  const location = useLocation();
-
-  // detect if under lifestyle path
-  const isLifestyle = location.pathname.startsWith("/lifestyle");
-  const cartLink = isLifestyle ? "/lifestyle/cart" : "/cart/cart";
+  const { section } = useParams();
 
   const [customer, setCustomer] = useState({
     phone: "",
@@ -74,7 +72,7 @@ const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear
           address_line_2: "",
           landmark: "",
         },
-        items: cart.map(({ id, quantity }) => ({ product_id: id, quantity })),
+        items: cart.map(({ id, size, quantity }) => ({ product_id: id, ...(size && { size }), quantity })),
         payment_method: "COD",
       };
       const key = await idempotencyKey(order);
@@ -86,9 +84,9 @@ const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear
       saveOrderToken(data.order_code, key);
       sessionStorage.removeItem(PENDING);
       clear();
-      navigate(`/${isLifestyle ? "lifestyle" : "order-confirmation"}/order-confirmation?order=${encodeURIComponent(data.order_code)}`, { replace: true });
+      navigate(`/${section}/order-confirmation?order=${encodeURIComponent(data.order_code)}`, { replace: true });
     } catch (failure) {
-      if (["price_changed", "out_of_stock", "product_unavailable"].includes(failure.code)) {
+      if (Object.hasOwn(CART_ERRORS, failure.code)) {
         sessionStorage.removeItem(PENDING);
         await refresh();
         setError(`${CART_ERRORS[failure.code]} Review your updated cart before trying again.`);
@@ -126,10 +124,10 @@ const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear
 
   return (
     <div className="shop-container page-spacing">
-      <Link to={cartLink} className="ui-link breadcrumb"><ArrowLeft size={16} aria-hidden="true" /> Back to cart</Link>
+      <Link to={'/' + section + '/cart'} className="ui-link breadcrumb"><ArrowLeft size={16} aria-hidden="true" /> Back to cart</Link>
       <PageHeading title="Checkout" description="Enter your delivery details to place your order." />
       {!cart.length && <StatePanel title="Your cart is empty." message="Add an item to your cart before checking out."
-        to={isLifestyle ? '/lifestyle/products/all' : '/categories/products/all'} label="Browse products" />}
+        to={'/' + section + '/products/all'} label="Browse products" />}
       {error && <p className="shop-notice notice-error" role="alert" tabIndex={-1} ref={errorSummary}>{error}</p>}
       {!!cart.length && <div className="order-layout checkout-layout">
         <form className="checkout-form" onSubmit={handlePlaceOrder} aria-busy={busy}>
@@ -166,7 +164,7 @@ const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear
           {!!notices.length && <ul className="shop-notice" role="status">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>}
           <ul className="summary-items">
             {cart.map((item) => (
-              <li key={item.id}><span>{item.name} x {item.quantity}</span><strong>{formatPaise(item.price_paise * item.quantity)}</strong></li>
+              <li key={lineKey(item)}><span>{item.name}{item.size && ' (' + item.size + ')'} x {item.quantity}</span><strong>{formatPaise(item.price_paise * item.quantity)}</strong></li>
             ))}
           </ul>
           <OrderTotals subtotal={totalPaise} />

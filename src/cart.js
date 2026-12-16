@@ -6,8 +6,16 @@ import { api, formatPaise } from './api.js';
 const MAX_ITEMS = 50;
 export const maxQuantity = (product) => Math.min(product.stock, 100);
 
-const toCartItem = ({ id, name, emoji, size, image_url, price_paise, stock }, quantity) =>
-  ({ id, name, emoji, size, image_url, price_paise, stock, quantity });
+// A product sold by size has one cart line, and one stock, for each size.
+export const lineKey = ({ id, size }) => `${id}:${size ?? ''}`;
+export const stockOf = (product, size) => product.sizes.length
+  ? product.sizes.find((entry) => entry.size === size)?.stock ?? 0
+  : product.stock;
+
+const toCartItem = (product, size, quantity) => ({
+  id: product.id, name: product.name, emoji: product.emoji, image_url: product.image_url, price_paise: product.price_paise,
+  size, stock: stockOf(product, size), quantity,
+});
 
 // Carts saved by older versions had other product ids and rupee prices, so nothing in them can be matched.
 function loadCart() {
@@ -26,16 +34,24 @@ function reconcile(items, askedIds, products) {
   const updated = items.flatMap((item) => {
     if (!askedIds.includes(item.id)) return [item];
     const product = current.get(item.id);
-    if (!product || product.stock < 1) {
-      notices.push(`${item.name} is ${product ? 'out of stock' : 'no longer available'} and was removed from your cart.`);
+    const sized = Boolean(product?.sizes.length);
+    const size = sized ? item.size : null;
+    if (sized && !product.sizes.some((entry) => entry.size === size)) {
+      notices.push(`${item.name} is not available in the size you had. Open it again to choose another.`);
       return [];
     }
-    const quantity = Math.min(item.quantity, maxQuantity(product));
-    if (quantity < item.quantity) notices.push(`Only ${quantity} of ${product.name} available. We updated your quantity.`);
+    const name = item.name + (size ? ` (${size})` : '');
+    if (!product || stockOf(product, size) < 1) {
+      notices.push(`${name} is ${product ? 'out of stock' : 'no longer available'} and was removed from your cart.`);
+      return [];
+    }
+    const line = toCartItem(product, size, item.quantity);
+    const quantity = Math.min(item.quantity, maxQuantity(line));
+    if (quantity < item.quantity) notices.push(`Only ${quantity} of ${name} available. We updated your quantity.`);
     if (product.price_paise !== item.price_paise) {
       notices.push(`The price of ${product.name} changed from ${formatPaise(item.price_paise)} to ${formatPaise(product.price_paise)}.`);
     }
-    return [toCartItem(product, quantity)];
+    return [{ ...line, quantity }];
   });
   return { items: updated, notices };
 }
@@ -56,10 +72,11 @@ export function useCart() {
 
   const setItems = (update) => setCart((previous) => ({ ...previous, items: update(previous.items) }));
 
-  const add = (product, quantity) => {
-    const existing = items.find((item) => item.id === product.id);
-    const total = quantity + (existing?.quantity ?? 0);
-    if (total > maxQuantity(product)) {
+  const add = (product, size, quantity) => {
+    const next = toCartItem(product, size, quantity);
+    const existing = items.find((item) => lineKey(item) === lineKey(next));
+    next.quantity += existing?.quantity ?? 0;
+    if (next.quantity > maxQuantity(next)) {
       toast.error('There is not enough stock to add that quantity.');
       return false;
     }
@@ -67,24 +84,23 @@ export function useCart() {
       toast.error(`A cart can hold ${MAX_ITEMS} different products.`);
       return false;
     }
-    const next = toCartItem(product, total);
     setItems((previous) => existing
-      ? previous.map((item) => (item.id === product.id ? next : item))
+      ? previous.map((item) => (lineKey(item) === lineKey(next) ? next : item))
       : [...previous, next]);
     return true;
   };
 
-  const changeQuantity = (id, change) => setItems((previous) => previous
-    .map((item) => item.id === id
+  const changeQuantity = (key, change) => setItems((previous) => previous
+    .map((item) => lineKey(item) === key
       ? { ...item, quantity: Math.min(maxQuantity(item), item.quantity + change) }
       : item)
     .filter((item) => item.quantity > 0));
 
-  const remove = (id) => setItems((previous) => previous.filter((item) => item.id !== id));
+  const remove = (key) => setItems((previous) => previous.filter((item) => lineKey(item) !== key));
   const clear = () => setCart({ items: [], notices: [] });
 
   const refresh = useCallback(async () => {
-    const ids = itemsRef.current.map((item) => item.id);
+    const ids = [...new Set(itemsRef.current.map((item) => item.id))];
     if (!ids.length) return;
     const run = ++latestRefresh.current;
     try {

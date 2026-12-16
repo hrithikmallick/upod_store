@@ -1,11 +1,22 @@
 import { useEffect, useState } from 'react';
 import { ArrowLeft, ArrowRight, Heart, Search, SlidersHorizontal, X } from 'lucide-react';
-import { Link, useNavigate, useParams, useLocation } from 'react-router-dom';
+import { Link, Navigate, useNavigate, useParams } from 'react-router-dom';
 import { api, formatPaise } from '../api.js';
 import { useApi, useDebounced } from '../hooks.js';
+import { SECTIONS, categoriesIn } from '../sections.js';
 import ProductImage from './ProductImage.jsx';
 import { PageHeading, StatePanel } from './ShopUI.jsx';
 
+const WISHLIST = 'upod:wishlist';
+const MAX_SAVED = 50; // the most products the API returns by id
+
+function loadWishlist() {
+  try {
+    return JSON.parse(localStorage.getItem(WISHLIST)).filter(Number.isInteger);
+  } catch {
+    return [];
+  }
+}
 
 // Loads the listing for a category and search, one page at a time.
 function useProductList(query) {
@@ -41,34 +52,54 @@ function useProductList(query) {
 }
 
 export default function ProductsPage() {
-  const { category } = useParams();
+  const { section, category } = useParams();
   const navigate = useNavigate();
-  const isLifestyle = useLocation().pathname.startsWith('/lifestyle/');
-  const prefix = isLifestyle ? 'lifestyle' : 'categories';
-  const [wishlist, setWishlist] = useState([]);
+  const [wishlist, setWishlist] = useState(loadWishlist);
+  const [savedOnly, setSavedOnly] = useState(false);
   const [searchText, setSearchText] = useState('');
   const [selectedSizes, setSelectedSizes] = useState([]);
   const [priceLimit, setPriceLimit] = useState(null);
   const search = useDebounced(searchText.trim());
   const { products, total, loading, error, retry, loadMore } = useProductList(
-    String(new URLSearchParams({ ...(category !== 'all' && { category }), ...(search && { q: search }) })),
+    String(new URLSearchParams({ section, ...(category !== 'all' && { category }), ...(search && { q: search }), ...(savedOnly && { ids: wishlist.join(',') || '0' }) })),
   );
-  const { data: categories = [] } = useApi('/categories');
+  const { data: allCategories = [] } = useApi('/categories');
+  const categories = categoriesIn(allCategories, section);
   const categoryTitle = category === 'all' ? 'All products'
-    : categories.flatMap((entry) => [entry, ...entry.subcategories]).find((entry) => entry.slug === category)?.name || 'Products';
+    : allCategories.flatMap((entry) => [entry, ...entry.subcategories]).find((entry) => entry.slug === category)?.name || 'Products';
+  const sizeNames = [...new Set(products.flatMap((product) => product.sizes.map((entry) => entry.size)))];
   const maxPrice = products.reduce((max, product) => Math.max(max, Math.ceil(product.price_paise / 10000) * 100), 5000);
   const limit = priceLimit ?? maxPrice;
   const filtered = products.filter((product) => product.price_paise <= limit * 100
-    && (!selectedSizes.length || selectedSizes.includes(product.size)));
-  const filterCount = selectedSizes.length + Number(priceLimit !== null);
-  const clearFilters = () => { setSelectedSizes([]); setPriceLimit(null); };
+    && (!selectedSizes.length || product.sizes.some((entry) => entry.stock > 0 && selectedSizes.includes(entry.size))));
+  const filterCount = selectedSizes.length + Number(priceLimit !== null) + Number(savedOnly);
+  const clearFilters = () => { setSelectedSizes([]); setPriceLimit(null); setSavedOnly(false); };
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(WISHLIST, JSON.stringify(wishlist));
+    } catch {
+      // Storage is blocked: saved products last until the page closes.
+    }
+  }, [wishlist]);
+
+  // An old link, or a category the shop has since moved to the other side.
+  const listed = allCategories.find((entry) => entry.slug === category);
+  const other = section === 'casual' ? 'lifestyle' : 'casual';
+  if (listed && !listed.section_counts[section] && listed.section_counts[other]) {
+    return <Navigate replace to={'/' + other + '/products/' + category} />;
+  }
 
   const filters = (
     <>
-      <fieldset className="size-filter">
+      <label className="saved-filter">
+        <input type="checkbox" checked={savedOnly} onChange={(event) => setSavedOnly(event.target.checked)} />
+        Saved products ({wishlist.length})
+      </label>
+      {sizeNames.length > 0 && <fieldset className="size-filter">
         <legend>Size</legend>
         <div className="size-options">
-          {['S', 'M', 'L', 'XL'].map((size) => (
+          {sizeNames.map((size) => (
             <label key={size}>
               <input type="checkbox" checked={selectedSizes.includes(size)}
                 onChange={() => setSelectedSizes((previous) => previous.includes(size) ? previous.filter((entry) => entry !== size) : [...previous, size])} />
@@ -76,7 +107,7 @@ export default function ProductsPage() {
             </label>
           ))}
         </div>
-      </fieldset>
+      </fieldset>}
       <label className="range-filter">
         <span>Maximum price</span>
         <input type="range" min="0" max={maxPrice} step="100" value={limit}
@@ -89,7 +120,7 @@ export default function ProductsPage() {
 
   return (
     <div className="shop-container page-spacing">
-      <Link to={'/' + prefix} className="ui-link breadcrumb"><ArrowLeft size={16} aria-hidden="true" />{isLifestyle ? 'Lifestyle' : 'Categories'}</Link>
+      <Link to={'/' + section} className="ui-link breadcrumb"><ArrowLeft size={16} aria-hidden="true" />{SECTIONS[section].name}</Link>
       <PageHeading title={categoryTitle} />
       <div className="catalog-toolbar">
         <div className="catalog-search">
@@ -104,7 +135,7 @@ export default function ProductsPage() {
         </div>
         <label className="catalog-select">
           <span>Category</span>
-          <select value={category} onChange={(event) => navigate('/' + prefix + '/products/' + event.target.value)}>
+          <select value={category} onChange={(event) => navigate('/' + section + '/products/' + event.target.value)}>
             <option value="all">All products</option>
             {categories.map((entry) => (
               <optgroup key={entry.slug} label={entry.name}>
@@ -138,14 +169,15 @@ export default function ProductsPage() {
           <div className="product-grid">
             {filtered.map((product) => {
               const saved = wishlist.includes(product.id);
-              const destination = '/' + prefix + '/products/' + category + '/' + product.id;
-              const toggle = () => setWishlist((previous) => saved ? previous.filter((id) => id !== product.id) : [...previous, product.id]);
+              const destination = '/' + section + '/products/' + category + '/' + product.id;
+              const toggle = () => setWishlist((previous) => saved ? previous.filter((id) => id !== product.id) : [...previous, product.id].slice(-MAX_SAVED));
               return (
                 <article className="product-card" key={product.id}>
                   <div className="product-media">
                     <ProductImage product={product} />
                     {product.discount_paise > 0 && product.list_price_paise > 0 &&
                       <span className="sale-label">{Math.round(product.discount_paise / product.list_price_paise * 100)}% off</span>}
+                    {!product.stock && <span className="sale-label sold-out">Sold out</span>}
                     <button type="button" className="icon-button wishlist-button" aria-pressed={saved}
                       aria-label={'Wishlist: ' + product.name} onClick={toggle}>
                       <Heart size={19} fill={saved ? 'currentColor' : 'none'} aria-hidden="true" />

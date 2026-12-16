@@ -4,6 +4,7 @@ import Swal from "sweetalert2";
 
 import { api, toPaise } from "../../api.js";
 import { useApi } from "../../hooks.js";
+import { SECTIONS } from "../../sections.js";
 import ProductImage from "../ProductImage.jsx";
 
 const MAX_IMAGE_BYTES = 700_000;
@@ -43,9 +44,12 @@ const toFormData = (product) => ({
     : "",
   stock: String(product?.stock ?? 0),
   emoji: product?.emoji ?? "",
-  size: product?.size ?? "",
+  section: product?.own_section ?? "",
+  sizes: (product?.sizes ?? []).map(({ size, stock }) => ({ size, stock: String(stock) })),
   description: product?.description ?? "",
 });
+
+const cleanSizes = (sizes) => sizes.map(({ size, stock }) => ({ size: size.trim(), stock: Number(stock) }));
 
 const ProductFields = ({ product }) => {
   const navigate = useNavigate();
@@ -57,7 +61,10 @@ const ProductFields = ({ product }) => {
   const fileInputRef = useRef(null);
 
   const { data: categories = [], error: categoryError } = useApi("/admin/categories");
-  const subcategories = categories.find((cat) => String(cat.id) === formData.category_id)?.subcategories ?? [];
+  const category = categories.find((cat) => String(cat.id) === formData.category_id);
+  const subcategories = category?.subcategories ?? [];
+  const setSizes = (update) => setFormData((prev) => ({ ...prev, sizes: update(prev.sizes) }));
+  const changeSize = (index, change) => setSizes((sizes) => sizes.map((entry, i) => (i === index ? { ...entry, ...change } : entry)));
   const selectable = (entries, selected) =>
     entries.filter((entry) => entry.status !== "inactive" || String(entry.id) === selected);
 
@@ -95,6 +102,10 @@ const ProductFields = ({ product }) => {
     e.preventDefault();
     setBusy(true);
     const stock = Number(formData.stock);
+    const sizes = cleanSizes(formData.sizes);
+    const hadSizes = Boolean(product?.sizes.length);
+    const sizesChanged = JSON.stringify(sizes) !== JSON.stringify(product?.sizes ?? []);
+    const stockChanged = !sizes.length && (hadSizes || stock !== knownStock);
     let saved;
     try {
       const image = file && await toJpeg(file);
@@ -106,9 +117,11 @@ const ProductFields = ({ product }) => {
         list_price_paise: toPaise(formData.price),
         discount_paise: toPaise(formData.discount_amount),
         emoji: formData.emoji.trim() || null,
-        size: formData.size.trim() || null,
-        ...(!product && { stock }),
-        ...(product && stock !== knownStock && { stock, expected_stock: knownStock }),
+        section: formData.section || null,
+        ...(!product && { stock: sizes.length ? 0 : stock, sizes }),
+        ...(product && sizesChanged && { sizes }),
+        ...(product && stockChanged && { stock }),
+        ...(product && (sizesChanged || stockChanged) && { expected_stock: knownStock }),
       };
       ({ data: saved } = await api(product ? `/admin/products/${product.id}` : "/admin/products", {
         method: product ? "PATCH" : "POST",
@@ -139,8 +152,9 @@ const ProductFields = ({ product }) => {
         const latest = await api(`/admin/products/${product.id}`).then(({ data }) => data, () => null);
         if (latest) {
           setKnownStock(latest.stock);
-          setFormData((prev) => ({ ...prev, stock: String(latest.stock) }));
-          text = `The stock changed to ${latest.stock} while you were editing. Check the stock field and save again.`;
+          const { stock: newStock, sizes: newSizes } = toFormData(latest);
+          setFormData((prev) => ({ ...prev, stock: newStock, sizes: newSizes }));
+          text = `The stock changed to ${latest.stock} while you were editing. Check the stock and sizes, then save again.`;
         }
       }
       Swal.fire({ icon: "error", title: product ? "Failed to update product" : "Failed to create product", text });
@@ -222,6 +236,15 @@ const ProductFields = ({ product }) => {
               </select>
             </div>
 
+            {/* Shop section */}
+            <div className="mb-3">
+              <label htmlFor="admin-section" className="form-label">Shop section</label>
+              <select id="admin-section" name="section" value={formData.section} onChange={handleChange} className="form-select">
+                <option value="">Same as its category{category ? ` (${SECTIONS[category.section].name})` : ""}</option>
+                {Object.entries(SECTIONS).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
+              </select>
+            </div>
+
             {/* Row for price/discount */}
             <div className="row">
               <div className="col-md-6 mb-3">
@@ -285,19 +308,36 @@ const ProductFields = ({ product }) => {
               </div>
             </div>
 
-            {/* Row for stock/size/emoji */}
+            {/* Sizes */}
+            <fieldset className="mb-3 size-editor">
+              <legend className="form-label">Sizes and stock</legend>
+              <p className="text-muted text-sm">Leave this empty if the product has no sizes. A size with 0 in stock shows as sold out.</p>
+              {formData.sizes.map((entry, index) => (
+                <div key={index} className="size-row">
+                  <input type="text" className="form-control" aria-label={`Size ${index + 1}`} placeholder="Size, like M or 8" maxLength={20}
+                    value={entry.size} onChange={(e) => changeSize(index, { size: e.target.value })} required />
+                  <input type="number" className="form-control" aria-label={`Stock of size ${entry.size || index + 1}`} min="0" step="1"
+                    value={entry.stock} onChange={(e) => changeSize(index, { stock: e.target.value })} required />
+                  <button type="button" className="btn btn-outline-secondary" aria-label={`Remove size ${entry.size || index + 1}`}
+                    onClick={() => setSizes((sizes) => sizes.filter((_, i) => i !== index))}>Remove</button>
+                </div>
+              ))}
+              <div className="d-flex">
+                <button type="button" className="btn btn-outline-primary" disabled={formData.sizes.length >= 20}
+                  onClick={() => setSizes((sizes) => [...sizes, { size: "", stock: "0" }])}>Add a size</button>
+                {!formData.sizes.length && <button type="button" className="btn btn-outline-primary"
+                  onClick={() => setSizes(() => ["S", "M", "L", "XL"].map((size) => ({ size, stock: "0" })))}>Add S, M, L and XL</button>}
+              </div>
+            </fieldset>
+
+            {/* Row for stock/emoji */}
             <div className="row">
-              <div className="col-md-4 mb-3">
+              {!formData.sizes.length && <div className="col-md-4 mb-3">
                 <label htmlFor="admin-stock" className="form-label">Stock</label>
                 <input id="admin-stock" type="number" name="stock" min="0" step="1" aria-describedby="stock-hint"
                   value={formData.stock} onChange={handleChange} className="form-control" required />
                 <p id="stock-hint" className="text-muted text-sm">Enter the total number of units available to order.</p>
-              </div>
-              <div className="col-md-4 mb-3">
-                <label htmlFor="admin-size" className="form-label">Size (optional)</label>
-                <input id="admin-size" type="text" name="size" placeholder="S, M, L or XL"
-                  value={formData.size} onChange={handleChange} className="form-control" />
-              </div>
+              </div>}
               <div className="col-md-4 mb-3">
                 <label htmlFor="admin-emoji" className="form-label">Emoji (shown without an image)</label>
                 <input id="admin-emoji" type="text" name="emoji"

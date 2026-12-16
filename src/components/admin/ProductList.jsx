@@ -4,30 +4,54 @@ import Swal from "sweetalert2";
 
 import { api, escapeHtml, formatPaise, imageUrl } from "../../api.js";
 import { useApi, useDebounced } from "../../hooks.js";
+import { SECTIONS } from "../../sections.js";
 import ProductImage from "../ProductImage.jsx";
 import Pager from "./Pager.jsx";
 
 const discountPercent = (product) => ((product.discount_paise / product.list_price_paise) * 100 || 0).toFixed(2);
 
+const sizeText = (product) => product.sizes.map(({ size, stock }) => `${size}: ${stock}`).join(", ");
+
 export default function ProductList() {
   const [searchTerm, setSearchTerm] = useState("");
   const [status, setStatus] = useState("");
+  const [section, setSection] = useState("");
   const search = useDebounced(searchTerm.trim());
-  const query = `page_size=50${status && `&status=${status}`}${search && `&q=${encodeURIComponent(search)}`}`;
+  const query = `page_size=50${status && `&status=${status}`}${section && `&section=${section}`}${search && `&q=${encodeURIComponent(search)}`}`;
   const [paging, setPaging] = useState({ query, page: 1 });
   const page = paging.query === query ? paging.page : 1;
   const { data, meta, error, loading: isLoading, reload: fetchProducts } = useApi(`/admin/products?${query}&page=${page}`);
   const products = data ?? [];
 
-  // Deactivate (hide from the shop) or reactivate
+  // Hidden products can come back. A delete is for good, so the API refuses it once the product is in an order.
+  const handleDelete = async ({ id, name }) => {
+    const { isConfirmed } = await Swal.fire({
+      title: "Delete for good?",
+      text: `"${name}" and its photo will be deleted. You cannot undo this. To take it off the shop for now, use Hide.`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonText: "Yes, delete it",
+      confirmButtonColor: "#8b3026",
+    });
+    if (!isConfirmed) return;
+    try {
+      await api(`/admin/products/${id}?permanent=true`, { method: "DELETE" });
+      Swal.fire({ icon: "success", titleText: "Deleted", text: `"${name}" was deleted.` });
+    } catch (failure) {
+      Swal.fire({ icon: "error", title: "Not deleted", text: failure.message });
+    }
+    fetchProducts();
+  };
+
+  // Hide from the shop, or show again
   const handleToggle = async ({ id, name, status: current }) => {
     const deactivate = current === "active";
     const { isConfirmed } = await Swal.fire({
       title: "Are you sure?",
-      text: deactivate ? `Hide "${name}" from the shop? You can activate it again later.` : `Show "${name}" in the shop again?`,
+      text: deactivate ? `Hide "${name}" from the shop? You can show it again later.` : `Show "${name}" in the shop again?`,
       icon: "warning",
       showCancelButton: true,
-      confirmButtonText: deactivate ? "Yes, deactivate it!" : "Yes, activate it!",
+      confirmButtonText: deactivate ? "Yes, hide it" : "Yes, show it",
       cancelButtonText: "Cancel",
       confirmButtonColor: deactivate ? "#dc3545" : "#198754",
       cancelButtonColor: "#6c757d"
@@ -36,7 +60,7 @@ export default function ProductList() {
     try {
       if (deactivate) await api(`/admin/products/${id}`, { method: "DELETE" });
       else await api(`/admin/products/${id}`, { method: "PATCH", body: { status: "active" } });
-      Swal.fire({ icon: "success", titleText: deactivate ? "Deactivated" : "Activated", text: `"${name}" is now ${deactivate ? "hidden from" : "visible in"} the shop.` });
+      Swal.fire({ icon: "success", titleText: deactivate ? "Hidden" : "Visible", text: `"${name}" is now ${deactivate ? "hidden from" : "visible in"} the shop.` });
     } catch (failure) {
       Swal.fire({ icon: "error", title: "Error", text: failure.message });
     }
@@ -86,6 +110,7 @@ export default function ProductList() {
                 </div>
                 <div class="card-body">
                   <p class="mb-2"><strong>Category:</strong> ${escapeHtml(product.category_name || "—")}</p>
+                  <p class="mb-2"><strong>Section:</strong> ${SECTIONS[product.section].name}</p>
                   <p class="mb-0"><strong>Subcategory:</strong> ${escapeHtml(product.subcategory_name || "—")}</p>
                 </div>
               </div>
@@ -117,7 +142,7 @@ export default function ProductList() {
                 </div>
                 <div class="card-body">
                   <p class="mb-2"><strong>Stock:</strong> ${escapeHtml(product.stock)}</p>
-                  <p class="mb-2"><strong>Size:</strong> ${escapeHtml(product.size || "—")}</p>
+                  <p class="mb-2"><strong>Sizes:</strong> ${escapeHtml(sizeText(product) || "—")}</p>
                   <p class="mb-0"><strong>Status:</strong> ${escapeHtml(product.status)}</p>
                 </div>
               </div>
@@ -188,11 +213,17 @@ export default function ProductList() {
         <div className="col-md-3">
           <select aria-label="Filter by status" className="form-select" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="">All statuses</option>
-            <option value="active">Active</option>
-            <option value="inactive">Inactive</option>
+            <option value="active">Visible</option>
+            <option value="inactive">Hidden</option>
           </select>
         </div>
-        <div className="col-md-3 text-end">
+        <div className="col-md-3">
+          <select aria-label="Filter by section" className="form-select" value={section} onChange={(e) => setSection(e.target.value)}>
+            <option value="">Both sections</option>
+            {Object.entries(SECTIONS).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </div>
+        <div className="text-end">
           <small className="text-muted">
             Showing {products.length} of {meta?.total ?? 0} products
           </small>
@@ -252,8 +283,10 @@ export default function ProductList() {
                     <div>
                       <span className="badge bg-info mb-1">{product.category_name || "—"}</span>
                       <br />
+                      <small>{SECTIONS[product.section].name}</small>
+                      <br />
                       <small className="text-muted">{product.subcategory_name || "—"}</small>
-                      {product.status !== "active" && <><br /><span className="badge bg-secondary">inactive</span></>}
+                      {product.status !== "active" && <><br /><span className="badge bg-secondary">hidden</span></>}
                     </div>
                   </td>
                   <td>
@@ -276,7 +309,7 @@ export default function ProductList() {
                       {formatPaise(product.price_paise)}
                     </strong>
                   </td>
-                  <td>{product.stock}</td>
+                  <td>{product.stock}{product.sizes.length > 0 && <><br /><small className="text-muted">{sizeText(product)}</small></>}</td>
                   <td>
                     <div
                       style={{
@@ -316,8 +349,9 @@ export default function ProductList() {
                         onClick={() => handleToggle(product)}
                         className={`btn btn-sm ${product.status === "active" ? "btn-outline-danger" : "btn-outline-success"}`}
                       >
-                        {product.status === "active" ? "Deactivate" : "Activate"}
+                        {product.status === "active" ? "Hide" : "Show"}
                       </button>
+                      <button onClick={() => handleDelete(product)} className="btn btn-sm btn-outline-danger">Delete</button>
                     </div>
                   </td>
                 </tr>
@@ -359,7 +393,7 @@ export default function ProductList() {
           <div className="col-md-3">
             <div className="card text-center border-primary">
               <div className="card-body">
-                <h5 className="card-title text-primary">{search || status ? "Matching Products" : "Total Products"}</h5>
+                <h5 className="card-title text-primary">{search || status || section ? "Matching Products" : "Total Products"}</h5>
                 <h3 className="text-primary">{meta.total}</h3>
               </div>
             </div>

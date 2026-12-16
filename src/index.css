@@ -15,8 +15,41 @@
   --shop-parchment: #eee9dc;
   --shop-soft-green: #e7eee3;
   --shop-error: #8b3026;
-  --shop-display: Georgia, "Times New Roman", serif;
+  --shop-error-soft: #f5e3db;
+  --shop-error-border: #b97869;
+  --shop-field-border: #7d877b;
+  --shop-notice: #f4e9d8;
+  --shop-notice-ink: #614222;
+  --shop-on-primary: #fff;
+  --shop-brand: Georgia, "Times New Roman", serif;
+  --shop-display: var(--shop-brand);
 }
+
+/* Casual Wear: the same names, so every component follows. "green" is the action colour on both sides. */
+:root[data-section="casual"] {
+  color-scheme: dark;
+  --shop-paper: #10100f;
+  --shop-white: #1a1a18;
+  --shop-ink: #f5f2ea;
+  --shop-muted: #b5b0a5;
+  --shop-green: #f5f2ea;
+  --shop-green-dark: #ffffff;
+  --shop-clay: #e08a62;
+  --shop-border: #3a3833;
+  --shop-parchment: #262521;
+  --shop-soft-green: #2d2b27;
+  --shop-error: #f3a78f;
+  --shop-error-soft: #3a211a;
+  --shop-error-border: #a85c46;
+  --shop-field-border: #827c70;
+  --shop-notice: #33291a;
+  --shop-notice-ink: #f0d3a8;
+  --shop-on-primary: #10100f;
+  --shop-display: "Segoe UI", system-ui, sans-serif;
+}
+
+/* The sticky header must not cover what the keyboard or a link jumps to. */
+html { background: var(--shop-paper); scroll-padding-top: 6rem; }
 
 body {
   margin: 0;
@@ -41,7 +74,7 @@ p, h1, h2, h3, dd { overflow-wrap: anywhere; }
   left: .75rem;
   padding: .7rem 1rem;
   border-radius: .4rem;
-  color: white;
+  color: var(--shop-on-primary);
   background: var(--shop-green);
   transform: translateY(-180%);
 }

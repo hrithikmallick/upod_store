@@ -1,34 +1,51 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { ArrowLeft, PackageCheck, ShoppingBag } from 'lucide-react';
-import { Link, useParams, useNavigate, useLocation } from 'react-router-dom';
+import { Link, Navigate, useParams, useNavigate } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { formatPaise } from '../api.js';
-import { maxQuantity } from '../cart.js';
+import { maxQuantity, stockOf } from '../cart.js';
 import { useApi } from '../hooks.js';
 import ProductImage from './ProductImage.jsx';
 import { Quantity, StatePanel } from './ShopUI.jsx';
 
 export default function ProductDetailsPage({ addToCart }) {
-  const { category, productId } = useParams();
+  const { section, category, productId } = useParams();
   const navigate = useNavigate();
-  const isLifestyle = useLocation().pathname.startsWith('/lifestyle/');
-  const prefix = isLifestyle ? 'lifestyle' : 'categories';
-  const collection = '/' + prefix + '/products/' + category;
+  const collection = '/' + section + '/products/' + category;
   const { data: product, error, loading, reload } = useApi('/products/' + encodeURIComponent(productId));
-  const { data: related = [] } = useApi(product ? '/products?category=' + encodeURIComponent(product.category_slug) + '&page_size=5' : null);
+  const { data: related = [] } = useApi(product ? '/products?section=' + product.section + '&category=' + encodeURIComponent(product.category_slug) + '&page_size=5' : null);
   const [selection, setSelection] = useState(null);
-  const available = product ? maxQuantity(product) : 0;
-  const quantity = Math.min(selection?.id === productId ? selection.quantity : 1, available);
-  const setQuantity = (amount) => setSelection({ id: productId, quantity: amount });
+  const [sizeMissing, setSizeMissing] = useState(false);
+  const sizePicker = useRef(null);
+  const chosen = selection?.id === productId ? selection : {};
+  const choose = (change) => setSelection({ ...chosen, id: productId, ...change });
+  const sizes = product?.sizes ?? [];
+  // With a single size there is nothing to choose.
+  const size = sizes.length === 1 ? sizes[0].size : chosen.size ?? null;
+  const inStock = (product?.stock ?? 0) > 0;
+  const needsSize = sizes.length > 0 && !size;
+  const available = !product ? 0 : maxQuantity(needsSize ? product : { stock: stockOf(product, size) });
+  const quantity = Math.min(chosen.quantity ?? 1, available);
+  const setQuantity = (amount) => choose({ quantity: amount });
   const otherProducts = related.filter((item) => item.id !== product?.id).slice(0, 4);
 
   function addItem(checkout) {
-    if (!product || !quantity || !addToCart(product, quantity)) return;
+    if (!product || !quantity) return;
+    if (needsSize) {
+      setSizeMissing(true);
+      sizePicker.current?.querySelector('input:enabled')?.focus();
+      return;
+    }
+    if (!addToCart(product, size, quantity)) return;
     if (checkout) {
-      navigate('/' + (isLifestyle ? 'lifestyle' : 'cart') + '/cart');
+      navigate('/' + section + '/cart');
     } else {
       toast.success(product.name + ' added to cart');
     }
+  }
+
+  if (product && product.section !== section) {
+    return <Navigate replace to={'/' + product.section + '/products/' + category + '/' + product.id} />;
   }
 
   return (
@@ -47,9 +64,21 @@ export default function ProductDetailsPage({ addToCart }) {
                     <strong>{formatPaise(product.price_paise)}</strong>
                     {product.discount_paise > 0 && <del>{formatPaise(product.list_price_paise)}</del>}
                   </div>
-                  <p className={available ? 'availability' : 'availability unavailable'}>{available ? 'In stock' : 'Out of stock'}</p>
+                  <p className={inStock ? 'availability' : 'availability unavailable'}>{inStock ? 'In stock' : 'Out of stock'}</p>
                   {product.description && <p className="detail-description">{product.description}</p>}
-                  {product.size && <p><strong>Size</strong> {product.size}</p>}
+                  {sizes.length > 0 && <fieldset className="size-picker" ref={sizePicker} aria-describedby={sizeMissing ? 'size-missing' : undefined}>
+                    <legend>Size</legend>
+                    <div>
+                      {sizes.map((entry) => (
+                        <label key={entry.size}>
+                          <input type="radio" name="size" value={entry.size} checked={entry.size === size} disabled={!entry.stock}
+                            onChange={() => { choose({ size: entry.size }); setSizeMissing(false); }} />
+                          <span>{entry.size}{!entry.stock && <span className="sr-only"> (sold out)</span>}</span>
+                        </label>
+                      ))}
+                    </div>
+                    {sizeMissing && <p id="size-missing" className="field-error" role="alert">Choose a size first.</p>}
+                  </fieldset>}
                   {available > 0 && <div className="detail-quantity">
                     <p>Quantity</p>
                     <Quantity value={quantity} max={available} decrease={() => setQuantity(quantity - 1)}

@@ -1,8 +1,9 @@
 import { useState } from 'react';
 import { api } from '../../api.js';
 import { useApi } from '../../hooks.js';
+import { SECTIONS } from '../../sections.js';
 
-const EMPTY = { name: '', description: '' };
+const EMPTY = { name: '', description: '', section: 'lifestyle' };
 const label = (item) => item.name + (item.status === 'inactive' ? ' (inactive)' : '');
 
 export default function CategoryManager() {
@@ -20,7 +21,7 @@ export default function CategoryManager() {
   const select = (id) => {
     const item = entries.find((entry) => String(entry.id) === id);
     setEdit(id);
-    setForm(item ? { name: item.name, description: item.description ?? '' } : EMPTY);
+    setForm(item ? { name: item.name, description: item.description ?? '', section: item.section ?? 'lifestyle' } : EMPTY);
   };
 
   const save = async (method, url, body, done) => {
@@ -42,10 +43,11 @@ export default function CategoryManager() {
   const submit = (event) => {
     event.preventDefault();
     // The API does not return subcategory descriptions, so send one only when it was edited, never blank it.
-    const { name, description } = form;
+    const { name, description, section } = form;
+    const own = parent ? { category_id: Number(parent) } : { section };
     const edited = description !== (current?.description ?? '');
-    if (current) save('PATCH', `${path}/${edit}`, { name, ...(edited && { description }) }, 'Category saved.');
-    else save('POST', path, { ...form, ...(parent && { category_id: Number(parent) }) }, 'Category created.');
+    if (current) save('PATCH', `${path}/${edit}`, { name, ...(edited && { description }), ...(!parent && { section }) }, 'Category saved.');
+    else save('POST', path, { name, description, ...own }, 'Category created.');
   };
 
   const toggle = () => {
@@ -81,6 +83,11 @@ export default function CategoryManager() {
         <label>Description
           <textarea className="form-control" rows="2" value={form.description} onChange={(event) => setForm({ ...form, description: event.target.value })} />
         </label>
+        {!parent && <label>Shop section
+          <select className="form-select" value={form.section} onChange={(event) => setForm({ ...form, section: event.target.value })}>
+            {Object.entries(SECTIONS).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
+          </select>
+        </label>}
         <button type="submit" className="btn btn-primary" disabled={busy || loading}>Save category</button>
         {current && (
           <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={toggle}>

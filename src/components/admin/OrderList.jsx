@@ -3,9 +3,9 @@ import Swal from "sweetalert2";
 
 import { api, escapeHtml, formatPaise } from "../../api.js";
 import { useApi } from "../../hooks.js";
+import { STATUS_LABELS } from "../../status.js";
 import Pager from "./Pager.jsx";
 
-const STATUSES = ["PLACED", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
 const showError = (error) => Swal.fire("Error", escapeHtml([error.message, ...(error.fields ?? []).map((field) => field.message)].join(" ")), "error");
 
 export default function OrderList() {
@@ -38,6 +38,30 @@ export default function OrderList() {
     }
   };
 
+  // Confirm or reject a new order in one step. The note is for the shop: customers never see it.
+  const handleDecision = async (order, status) => {
+    const confirm = status === "CONFIRMED";
+    const { isConfirmed, value } = await Swal.fire({
+      titleText: `${confirm ? "Confirm" : "Reject"} order ${order.order_code}?`,
+      text: confirm
+        ? `${order.customer.name}, ${order.customer.phone}, ${formatPaise(order.total_paise)}. The customer will see "Confirmed".`
+        : `The order will be cancelled and its items go back into stock. You cannot undo this.`,
+      ...(!confirm && { input: "text", inputLabel: "Reason (only the shop sees it)", inputAttributes: { maxlength: 2000 } }),
+      showCancelButton: true,
+      confirmButtonText: confirm ? "Confirm order" : "Reject order",
+      cancelButtonText: "Go back",
+    });
+    if (!isConfirmed) return;
+    try {
+      const note = !confirm && value.trim();
+      await api(`/admin/orders/${order.id}/status`, { method: "PATCH", body: { status, ...(note && { status_remarks: note }) } });
+      Swal.fire({ icon: "success", titleText: `Order ${order.order_code} is ${confirm ? "confirmed" : "cancelled"}` });
+    } catch (failure) {
+      showError(failure);
+    }
+    fetchOrders();
+  };
+
   // Update order status
   const handleUpdateStatus = async (order) => {
     const { value: formValues } = await Swal.fire({
@@ -49,7 +73,7 @@ export default function OrderList() {
               <label for="status" class="form-label fw-bold">Status:</label>
               <select id="status" class="form-select">
                 ${[order.status, ...order.next_statuses].map((status) =>
-                  `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join('')}
+                  `<option value="${escapeHtml(status)}">${STATUS_LABELS[status]}</option>`).join('')}
               </select>
             </div>
           </div>
@@ -165,7 +189,7 @@ export default function OrderList() {
               <div class="row">
                 <div class="col-md-6">
                   <p class="mb-1"><strong>Order Date:</strong> ${new Date(order.created_at).toLocaleString()}</p>
-                  <p class="mb-0"><strong>Status:</strong> <span class="${getStatusBadgeClass(order.status)}">${escapeHtml(order.status)}</span></p>
+                  <p class="mb-0"><strong>Status:</strong> <span class="${getStatusBadgeClass(order.status)}">${STATUS_LABELS[order.status]}</span></p>
                 </div>
                 <div class="col-md-6">
                   <p class="mb-1"><strong>Total Amount:</strong> <span class="fw-bold text-success">${totalAmount}</span></p>
@@ -233,7 +257,7 @@ export default function OrderList() {
           onChange={(event) => setFilter({ status: event.target.value, page: 1 })}
         >
           <option value="">All statuses</option>
-          {STATUSES.map((status) => <option key={status}>{status}</option>)}
+          {Object.entries(STATUS_LABELS).map(([status, name]) => <option key={status} value={status}>{name}</option>)}
         </select>
         <button 
           onClick={fetchOrders}
@@ -300,7 +324,7 @@ export default function OrderList() {
                   </td>
                   <td>
                     <span className={getStatusBadgeClass(order.status)}>
-                      {order.status}
+                      {STATUS_LABELS[order.status]}
                     </span>
                     <br />
                     <small className="text-muted">Payment: {order.payment_status}</small>
@@ -317,6 +341,10 @@ export default function OrderList() {
                   </td>
                   <td>
                     <div className="btn-group-vertical" role="group">
+                      {order.status === "PLACED" && <>
+                        <button onClick={() => handleDecision(order, "CONFIRMED")} className="btn btn-sm btn-primary mb-1">Confirm</button>
+                        <button onClick={() => handleDecision(order, "CANCELLED")} className="btn btn-sm btn-outline-danger mb-1">Reject</button>
+                      </>}
                       <button
                         onClick={() => withOrder(order.id, handleViewOrder)}
                         className="btn btn-sm btn-outline-info mb-1"
@@ -344,7 +372,7 @@ export default function OrderList() {
           <div className="mb-3">
             <i className="fas fa-shopping-cart fa-4x text-muted"></i>
           </div>
-          <h4 className="text-muted">{filter.status ? `No ${filter.status} orders` : "No Orders Generated Yet"}</h4>
+          <h4 className="text-muted">{filter.status ? `No ${STATUS_LABELS[filter.status]} orders` : "No Orders Generated Yet"}</h4>
           <p className="text-muted">
             Orders will appear here once customers start placing orders.
           </p>
@@ -359,7 +387,7 @@ export default function OrderList() {
           <div className="col-md-3">
             <div className="card text-center border-primary">
               <div className="card-body">
-                <h5 className="card-title text-primary">{filter.status ? `${filter.status} Orders` : "Total Orders"}</h5>
+                <h5 className="card-title text-primary">{filter.status ? `${STATUS_LABELS[filter.status]} Orders` : "Total Orders"}</h5>
                 <h3 className="text-primary">{meta.total}</h3>
               </div>
             </div>
@@ -367,7 +395,7 @@ export default function OrderList() {
           <div className="col-md-3">
             <div className="card text-center border-warning">
               <div className="card-body">
-                <h5 className="card-title text-warning">New Orders (this page)</h5>
+                <h5 className="card-title text-warning">Pending Confirmation (this page)</h5>
                 <h3 className="text-warning">
                   {onThisPage("PLACED").length}
                 </h3>

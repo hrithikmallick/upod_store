@@ -3,12 +3,13 @@ import { expect, test } from '@playwright/test';
 import { addToCart, buyer, fillCheckout, placeOrder, recordKeys, savedCart } from './helpers.js';
 
 const product = (id, changes) => ({
-  id, product_code: `T-${id}`, name: `Product ${id}`, description: 'Test', emoji: '🪴', size: null,
+  id, product_code: `T-${id}`, name: `Product ${id}`, description: 'Test', emoji: '🪴', sizes: [], section: 'lifestyle', own_section: null,
   category_id: 1, category_slug: 'home-garden', category_name: 'Home & Garden',
   subcategory_id: null, subcategory_slug: null, subcategory_name: null,
   list_price_paise: 1000, discount_paise: 0, price_paise: 1000, stock: 5, image_url: null, status: 'active', ...changes,
 });
-const categories = [{ id: 1, slug: 'home-garden', name: 'Home & Garden', description: '', product_count: 30, subcategories: [] }];
+const categories = [{ id: 1, slug: 'home-garden', name: 'Home & Garden', description: '', section: 'lifestyle', product_count: 30,
+  section_counts: { lifestyle: 30, casual: 0 }, subcategories: [] }];
 const refuse = (status, code, extra) => ({ status, json: { status: 'error', code, message: `Refused: ${code}`, ...extra } });
 
 // `shop.products` is the live catalog: tests change it to simulate a price or stock change.
@@ -33,7 +34,7 @@ async function fakeShop(page, products) {
 }
 
 test('load more, size filter, and emoji in place of a broken image', async ({ page }) => {
-  const products = Array.from({ length: 30 }, (_, index) => product(index + 1, { size: index === 0 ? 'M' : null }));
+  const products = Array.from({ length: 30 }, (_, index) => product(index + 1, { sizes: index === 0 ? [{ size: 'M', stock: 5 }] : [] }));
   products[0].image_url = '/api/images/1?v=2';
   await fakeShop(page, products);
   await page.goto('/categories/products/home-garden');
@@ -142,10 +143,11 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
   await fakeShop(page, [product(1, { name: 'A product with quite a long name for a small screen', price_paise: 123456700 }), product(2)]);
   await addToCart(page, '/categories/products/home-garden/1');
   for (const path of ['/', '/categories', '/lifestyle', '/categories/products/all', '/lifestyle/products/all',
-    '/categories/products/home-garden/1', '/cart/cart', '/cart/checkout', '/cart/order-confirmation', '/admin']) {
+    '/categories/products/home-garden/1', '/cart/cart', '/cart/checkout', '/cart/order-confirmation', '/shop', '/casual', '/casual/products/all',
+    '/track', '/track?order=UPOD-2222', '/admin']) {
     await page.goto(path);
     if (['/categories', '/lifestyle'].includes(path)) {
-      await expect(page.getByRole('heading', { name: path === '/categories' ? 'Shop by category' : 'Lifestyle', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Lifestyle', exact: true })).toBeVisible();
     }
     await page.waitForTimeout(700);
     const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
