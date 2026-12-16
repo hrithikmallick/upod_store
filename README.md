@@ -10,7 +10,7 @@ Payment is Cash on Delivery only.
 | `/shop` | Choose a section |
 | `/lifestyle`, `/casual` | The two shop sections (light and dark), each with its own products, cart and checkout pages. Old `/categories` links still work |
 | `/track` | Order status by Order ID |
-| `/admin` | Admin panel: orders, products, categories, contact messages |
+| `/admin` | Admin panel: orders, products, categories, contact messages, website content and pictures |
 
 ## Set up on Windows
 
@@ -63,6 +63,7 @@ The tests start the store Worker on port 8788 if it is not already running. If i
 first so it serves your latest code.
 
 - `e2e/failures.spec.js` fakes the API. `e2e/store.spec.js` and `e2e/sections.spec.js` use the real one.
+- `e2e/cms.spec.js` edits and publishes website content, then puts it back. Its landing page test needs `E2E_LANDING_URL`.
 - `e2e/journey.spec.js` starts on the landing page. It is skipped unless `E2E_LANDING_URL` is set, for example to
   `http://127.0.0.1:8789` (see the landing page README for how to serve it).
 - The real tests place orders with made-up customers and use up stock. When products 101, 109 or 117 run out, load the
@@ -85,6 +86,21 @@ The sections are defined in `src/sections.js`. `public/theme.js` repeats its the
 colors. The black transition is `src/components/SectionTransition.jsx`; its times match the animations in `src/store.css`.
 
 In the code, every request goes through `src/api.js`. Prices are whole paise everywhere and become rupees only when shown.
+
+## Website content
+
+Texts, links and pictures of the store **and** the landing page are edited in the admin panel under **Website content**.
+Drafts can be previewed on the real page, and earlier versions restored.
+
+| File | Purpose |
+|---|---|
+| `src/components/admin/pages.js` | Which pages, sections and fields the admin panel offers |
+| `src/content.js` | Loads the published content before the first paint |
+| `src/content.json` | The starting content, also shown when the API cannot be reached |
+| `public/img/` | Pictures that ship with the store. Content refers to them by address, so do not rename them |
+
+To add a field: add it to `pages.js`, give it a starting value in `content.json`, and show it on the page.
+For the landing page, the starting value is in its HTML instead.
 
 ## Deploy
 
