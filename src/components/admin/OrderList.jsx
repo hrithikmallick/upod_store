@@ -253,20 +253,22 @@ export default function OrderList() {
           <p className="mt-2 text-muted">Loading orders...</p>
         </div>
       ) : error ? (
-        <div role="alert" className="alert alert-danger">{error.message}</div>
+        <div role="alert" className="alert alert-danger">{error.message} <button className="btn btn-outline-primary" onClick={fetchOrders}>Try again</button></div>
       ) : orders.length > 0 ? (
-        <div className="table-responsive">
+        <div>
+          <p className="admin-table-hint" id="orders-scroll">Scroll the table to see totals and order actions.</p>
+          <div className="table-responsive" role="region" aria-label="Orders" aria-describedby="orders-scroll" tabIndex={0}>
           <table className="table table-bordered table-hover align-middle">
             <thead className="table-dark">
               <tr>
-                <th>Order Code</th>
-                <th>Customer</th>
-                <th>Contact</th>
-                <th>Order Date</th>
-                <th>Status</th>
-                <th>Items</th>
-                <th>Total Amount</th>
-                <th>Actions</th>
+                <th scope="col">Order Code</th>
+                <th scope="col">Customer</th>
+                <th scope="col">Contact</th>
+                <th scope="col">Order Date</th>
+                <th scope="col">Status</th>
+                <th scope="col">Items</th>
+                <th scope="col">Total Amount</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -335,6 +337,7 @@ export default function OrderList() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       ) : (
         <div className="text-center py-5">

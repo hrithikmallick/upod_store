@@ -180,7 +180,7 @@ export default function ProductList() {
                 onClick={() => setSearchTerm('')}
                 aria-label="Clear search"
               >
-                <i className="fas fa-times"></i>
+                <span aria-hidden="true">×</span>
               </button>
             )}
           </div>
@@ -208,20 +208,22 @@ export default function ProductList() {
           <p className="mt-2 text-muted">Loading products...</p>
         </div>
       ) : error ? (
-        <div role="alert" className="alert alert-danger">{error.message}</div>
+        <div role="alert" className="alert alert-danger">{error.message} <button className="btn btn-outline-primary" onClick={fetchProducts}>Try again</button></div>
       ) : products.length > 0 ? (
-        <div className="table-responsive">
+        <div>
+          <p className="admin-table-hint" id="inventory-scroll">Scroll the table to see stock, pricing and actions.</p>
+          <div className="table-responsive" role="region" aria-label="Product inventory" aria-describedby="inventory-scroll" tabIndex={0}>
           <table className="table table-bordered table-hover align-middle">
             <thead className="table-dark">
               <tr>
-                <th>Code</th>
-                <th>Product</th>
-                <th>Category</th>
-                <th>Pricing</th>
-                <th>Final Price</th>
-                <th>Stock</th>
-                <th>Image</th>
-                <th>Actions</th>
+                <th scope="col">Code</th>
+                <th scope="col">Product</th>
+                <th scope="col">Category</th>
+                <th scope="col">Pricing</th>
+                <th scope="col">Final Price</th>
+                <th scope="col">Stock</th>
+                <th scope="col">Image</th>
+                <th scope="col">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -322,6 +324,7 @@ export default function ProductList() {
               ))}
             </tbody>
           </table>
+          </div>
         </div>
       ) : (
         <div className="text-center py-5">

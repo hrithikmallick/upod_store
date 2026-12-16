@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useRef } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -10,7 +10,7 @@ import { Toaster } from "react-hot-toast";
 import { useCart } from "./cart.js";
 
 // Customer Components
-import Navigation from "./components/Navigation.jsx";
+import Navigation, { ShopFooter } from "./components/Navigation.jsx";
 import HomePage from "./components/HomePage.jsx";
 import CategoriesPage from "./components/CategoriesPage.jsx";
 import ProductsPage from "./components/ProductsPage.jsx";
@@ -19,6 +19,7 @@ import CartPage from "./components/CartPage.jsx";
 import CheckoutPage from "./components/CheckoutPage.jsx";
 import OrderConfirmationPage from "./components/OrderConfirmationPage.jsx";
 import LifestylePage from "./components/Lifestyle.jsx";
+import { StatePanel } from "./components/ShopUI.jsx";
 
 // Admin Components (separate downloads, so shoppers never fetch them)
 const AdminPanel = lazy(() => import("./components/admin/AdminPanel.jsx"));
@@ -28,53 +29,38 @@ const AdminOrderList = lazy(() => import("./components/admin/OrderList.jsx"));
 const ContactMessages = lazy(() => import("./components/admin/ContactMessages.jsx"));
 const CategoryManager = lazy(() => import("./components/admin/CategoryManager.jsx"));
 
-const BodyBackgroundHandler = () => {
-  const location = useLocation();
+function StoreLayout({ cartCount }) {
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  const content = useRef(null);
 
   useEffect(() => {
-    if (location.pathname.startsWith("/lifestyle")) {
-      document.body.classList.add("bg-black");
-      document.body.classList.remove(
-        "bg-gradient-to-br",
-        "from-orange-50",
-        "to-yellow-50"
-      );
-    } else {
-      document.body.classList.remove("bg-black");
-      document.body.classList.add(
-        "bg-gradient-to-br",
-        "from-orange-50",
-        "to-yellow-50"
-      );
-    }
-  }, [location]);
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    window.scrollTo(0, 0);
+    content.current?.focus({ preventScroll: true });
+  }, [pathname]);
 
-  return null; // nothing to render
-};
+  return (
+    <div className="storefront">
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <Navigation cartCount={cartCount} />
+      <main id="main-content" ref={content} tabIndex={-1}><Outlet /></main>
+      <ShopFooter />
+    </div>
+  );
+}
 
 const App = () => {
   const cart = useCart();
 
   return (
     <Router basename={import.meta.env.BASE_URL}>
-      {/* ✅ This handles body background automatically */}
-      <BodyBackgroundHandler />
-
-      <Toaster position="top-right" reverseOrder={false} />
+      <Toaster position="top-right" toastOptions={{ className: "shop-toast" }} />
 
       <Routes>
-        <Route
-          path="/"
-          element={<HomePage />}
-        />
-        <Route
-          element={
-            <>
-              <Navigation cartCount={cart.count} />
-              <Outlet />
-            </>
-          }
-        >
+        <Route element={<StoreLayout cartCount={cart.count} />}>
+          <Route path="/" element={<HomePage />} />
           <Route
             path="/categories"
             element={<CategoriesPage />}
@@ -100,10 +86,10 @@ const App = () => {
             path="/:prefix/order-confirmation"
             element={<OrderConfirmationPage />}
           />
-          <Route path="*" element={<p className="p-8 text-center">Page not found</p>} />
+          <Route path="*" element={<div className="shop-container page-spacing"><StatePanel heading title="Page not found" to="/categories" label="Browse categories" /></div>} />
         </Route>
 
-        <Route path="/admin" element={<Suspense fallback={<p className="p-8 text-center">Loading…</p>}><AdminPanel /></Suspense>}>
+        <Route path="/admin" element={<Suspense fallback={<StatePanel kind="loading" title="Loading admin…" />}><AdminPanel /></Suspense>}>
           <Route path="products" element={<AdminProductList />} />
           <Route path="products/create" element={<AdminProductForm key="create" />} />
           <Route

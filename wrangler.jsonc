@@ -19,6 +19,7 @@
     },
     "production": {
       "name": "upod-store",
+      "routes": [{ "pattern": "shop.upodhoukon.com", "custom_domain": true }],
       "services": [{ "binding": "API", "service": "upod-api" }]
     }
   }

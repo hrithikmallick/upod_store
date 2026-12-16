@@ -38,7 +38,7 @@ test('shopper browses, orders with Cash on Delivery, and the admin confirms it',
   await expect(page.getByTestId('quantity')).toHaveText('2');
   await expect(page.getByText('₹49.98').first()).toBeVisible();
 
-  await page.getByRole('button', { name: 'Proceed to Checkout' }).click();
+  await page.getByRole('link', { name: 'Proceed to Checkout' }).click();
   await expect(page.getByText('Cash on Delivery.')).toBeVisible();
   const customer = buyer();
   await fillCheckout(page, { ...customer, 'Phone Number': '12345' });

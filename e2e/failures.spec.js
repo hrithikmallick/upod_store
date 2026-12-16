@@ -144,7 +144,9 @@ test('no page scrolls sideways on a phone', async ({ page }) => {
   for (const path of ['/', '/categories', '/lifestyle', '/categories/products/all', '/lifestyle/products/all',
     '/categories/products/home-garden/1', '/cart/cart', '/cart/checkout', '/cart/order-confirmation', '/admin']) {
     await page.goto(path);
-    if (['/categories', '/lifestyle'].includes(path)) await expect(page.getByText('Shop by Category')).toBeVisible();
+    if (['/categories', '/lifestyle'].includes(path)) {
+      await expect(page.getByRole('heading', { name: path === '/categories' ? 'Shop by category' : 'Lifestyle', exact: true })).toBeVisible();
+    }
     await page.waitForTimeout(700);
     const [content, screen] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
     expect(content, path).toBeLessThanOrEqual(screen);

@@ -30,7 +30,7 @@ test('landing page to the order in the admin panel', async ({ page }) => {
   let code;
   await test.step('Cash on Delivery order', async () => {
     await page.getByRole('button', { name: 'Buy Now' }).click();
-    await page.getByRole('button', { name: 'Proceed to Checkout' }).click();
+    await page.getByRole('link', { name: 'Proceed to Checkout' }).click();
     await fillCheckout(page, { ...buyer(), 'Full Name': visitor });
     await placeOrder(page);
     await expect(page.getByRole('heading', { name: 'Order received' })).toBeVisible();

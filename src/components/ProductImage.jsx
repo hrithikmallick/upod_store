@@ -1,12 +1,12 @@
-import { useState } from "react";
-import { imageUrl } from "../api.js";
+import { useState } from 'react';
+import { imageUrl } from '../api.js';
 
-// The product photo, or its emoji when there is no photo or it fails to load.
-export default function ProductImage({ product, className, fallback = "🛒" }) {
-  const [brokenUrl, setBrokenUrl] = useState("");
+export default function ProductImage({ product, className = '', fallback = '🛒', priority = false, decorative = false }) {
+  const [brokenUrl, setBrokenUrl] = useState('');
   const url = imageUrl(product.image_url);
-  if (!url || url === brokenUrl) return product.emoji || fallback;
+  if (!url || url === brokenUrl) return <span className="product-image-fallback" aria-hidden="true">{product.emoji || fallback}</span>;
   return (
-    <img src={url} alt={product.name} loading="lazy" className={className} onError={() => setBrokenUrl(url)} />
+    <img src={url} alt={decorative ? '' : product.name} loading={priority ? 'eager' : 'lazy'}
+      fetchPriority={priority ? 'high' : undefined} decoding="async" className={className} onError={() => setBrokenUrl(url)} />
   );
 }

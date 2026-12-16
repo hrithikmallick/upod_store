@@ -1,14 +1,24 @@
-import { useState, useEffect } from 'react';
+import { createElement, useState, useEffect } from 'react';
+import { ArrowUpRight, Boxes, ClipboardList, Eye, EyeOff, Layers, LogOut, Mail } from 'lucide-react';
+import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
+import { api } from '../../api.js';
+import { StatePanel } from '../ShopUI.jsx';
+import './admin.css';
 
-import { api } from "../../api.js";
-import { Outlet, Link } from "react-router-dom";
+const SECTIONS = [
+  { to: '/admin/products', name: 'Product List', icon: Boxes, description: 'Manage product details, photos, prices and stock.' },
+  { to: '/admin/orders', name: 'Go to Order List', icon: ClipboardList, description: 'Review orders and update fulfilment and payment status.' },
+  { to: '/admin/categories', name: 'Categories', icon: Layers, description: 'Organise the collections shoppers browse.' },
+  { to: '/admin/messages', name: 'Contact messages', icon: Mail, description: 'Read messages received through the contact form.' },
+];
 
-const AdminLogin = ({ notice, onLoginSuccess }) => {
+function AdminLogin({ notice, onLoginSuccess }) {
   const [key, setKey] = useState('');
+  const [visible, setVisible] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(notice);
+  const [error, setError] = useState('');
 
-  const handleLogin = async (event) => {
+  async function handleLogin(event) {
     event.preventDefault();
     setLoading(true);
     setError('');
@@ -19,211 +29,74 @@ const AdminLogin = ({ notice, onLoginSuccess }) => {
       setError(failure.status === 401 ? 'That access key is not correct.' : failure.message);
       setLoading(false);
     }
-  };
+  }
 
   return (
-    <div style={{ 
-      display: 'flex', 
-      justifyContent: 'center', 
-      alignItems: 'center', 
-      minHeight: '100vh',
-      backgroundColor: '#f5f5f5',
-      fontFamily: 'Arial, sans-serif'
-    }}>
-      <div style={{
-        backgroundColor: 'white',
-        padding: '40px',
-        borderRadius: '8px',
-        boxShadow: '0 2px 10px rgba(0,0,0,0.1)',
-        width: '400px',
-        maxWidth: '90%'
-      }}>
-        <h2 style={{ 
-          textAlign: 'center', 
-          marginBottom: '30px',
-          color: '#333',
-          fontWeight: 'bold'
-        }}>
-          Admin Login
-        </h2>
-        
-        <form onSubmit={handleLogin}>
-          <div style={{ marginBottom: '20px' }}>
-            <label htmlFor="admin-key" style={{ 
-              display: 'block', 
-              marginBottom: '8px',
-              fontWeight: '500',
-              color: '#555'
-            }}>
-              Access key:
-            </label>
-            <input
-              type="password"
-              id="admin-key"
-              autoComplete="current-password"
-              value={key}
-              onChange={(e) => setKey(e.target.value)}
-              placeholder="Enter your access key"
-              required
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #ddd',
-                borderRadius: '6px',
-                fontSize: '16px',
-                outline: 'none',
-                transition: 'border-color 0.3s',
-                boxSizing: 'border-box'
-              }}
-              onFocus={(e) => e.target.style.borderColor = '#007bff'}
-              onBlur={(e) => e.target.style.borderColor = '#ddd'}
-            />
+    <main className="admin-login">
+      <div className="login-card">
+        <Link to="/" className="brand-wordmark">UPODHOUKON<span aria-hidden="true">.</span></Link>
+        <h1>Store admin</h1>
+        <p>Enter your staff access key to manage the shop.</p>
+        {(error || notice) && <p className="shop-notice notice-error" role="alert" id="admin-login-error">{error || notice}</p>}
+        <form onSubmit={handleLogin} aria-busy={loading}>
+          <label htmlFor="admin-key">Access key:</label>
+          <div className="login-input">
+            <input id="admin-key" type={visible ? 'text' : 'password'} value={key}
+              onChange={(event) => { setKey(event.target.value); setError(''); }}
+              autoComplete="current-password" spellCheck={false} aria-invalid={Boolean(error)}
+              aria-describedby={error || notice ? 'admin-login-error' : undefined} required />
+            <button type="button" className="icon-button" aria-label={visible ? 'Hide key' : 'Show key'}
+              onClick={() => setVisible((previous) => !previous)}>
+              {visible ? <EyeOff size={19} aria-hidden="true" /> : <Eye size={19} aria-hidden="true" />}
+            </button>
           </div>
-          
-          {error && (
-            <div role="alert" style={{ 
-              color: '#dc3545', 
-              marginBottom: '20px',
-              textAlign: 'center',
-              padding: '10px',
-              backgroundColor: '#f8d7da',
-              border: '1px solid #f5c6cb',
-              borderRadius: '4px',
-              fontSize: '14px'
-            }}>
-              {error}
-            </div>
-          )}
-          
-          <button
-            type="submit"
-            disabled={loading || !key}
-            style={{
-              width: '100%',
-              padding: '14px',
-              backgroundColor: loading || !key ? '#ccc' : '#007bff',
-              color: 'white',
-              border: 'none',
-              borderRadius: '6px',
-              fontSize: '16px',
-              fontWeight: '500',
-              cursor: loading || !key ? 'not-allowed' : 'pointer',
-              transition: 'background-color 0.3s',
-              outline: 'none'
-            }}
-            onMouseOver={(e) => {
-              if (!loading && key) {
-                e.target.style.backgroundColor = '#0056b3';
-              }
-            }}
-            onMouseOut={(e) => {
-              if (!loading && key) {
-                e.target.style.backgroundColor = '#007bff';
-              }
-            }}
-          >
-            {loading ? 'Logging in...' : 'Login'}
+          <button type="submit" className="ui-button ui-primary full-width" disabled={loading || !key}>
+            {loading ? 'Signing in…' : 'Login'}
           </button>
         </form>
+        <Link className="ui-link" to="/">Return to the shop <ArrowUpRight size={16} aria-hidden="true" /></Link>
       </div>
-    </div>
+    </main>
   );
-};
+}
 
-const AdminPanel = ({ onLogout }) => {
+function AdminPanel({ onLogout, notice }) {
+  const overview = useMatch({ path: '/admin', end: true });
   return (
-    <div style={{ padding: "20px", fontFamily: 'Arial, sans-serif' }}>
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'space-between', 
-        alignItems: 'center', 
-        marginBottom: '20px',
-        padding: '15px',
-        backgroundColor: '#f8f9fa',
-        borderRadius: '6px',
-        border: '1px solid #dee2e6'
-      }}>
-        <h2 style={{ margin: '0', color: '#333' }}>Admin Panel</h2>
-        <div style={{ display: 'flex', alignItems: 'center' }}>
-          <span style={{ 
-            marginRight: '15px', 
-            color: '#666',
-            fontSize: '14px'
-          }}>
-            Welcome, <strong>Admin</strong>
-          </span>
-          <button 
-            onClick={onLogout}
-            style={{
-              padding: '8px 16px',
-              backgroundColor: '#dc3545',
-              color: 'white',
-              border: 'none',
-              borderRadius: '4px',
-              cursor: 'pointer',
-              fontSize: '14px',
-              fontWeight: '500',
-              transition: 'background-color 0.3s'
-            }}
-            onMouseOver={(e) => e.target.style.backgroundColor = '#c82333'}
-            onMouseOut={(e) => e.target.style.backgroundColor = '#dc3545'}
-          >
-            Logout
-          </button>
-        </div>
-      </div>
-      
-      <nav style={{ display: 'flex', flexWrap: 'wrap', gap: '15px', marginBottom: '20px' }}>
-        <Link 
-          to="/admin/products" 
-          style={{ 
-            marginRight: '10px',
-            color: '#007bff',
-            textDecoration: 'none',
-            fontWeight: '500'
-          }}
-          onMouseOver={(e) => e.target.style.textDecoration = 'underline'}
-          onMouseOut={(e) => e.target.style.textDecoration = 'none'}
-        >
-          Product List
-        </Link>
-        <span style={{ margin: '0 10px', color: '#666' }}>|</span>
-        <Link 
-          to="/admin/orders" 
-          style={{ 
-            marginLeft: '10px',
-            color: '#007bff',
-            textDecoration: 'none',
-            fontWeight: '500'
-          }}
-          onMouseOver={(e) => e.target.style.textDecoration = 'underline'}
-          onMouseOut={(e) => e.target.style.textDecoration = 'none'}
-        >
-          Go to Order List
-        </Link>
-        <Link to="/admin/categories">Categories</Link>
-        <Link to="/admin/messages">Contact messages</Link>
-      </nav>
-      
-      <hr style={{ 
-        border: 'none', 
-        borderTop: '1px solid #dee2e6', 
-        margin: '20px 0' 
-      }} />
-      
-      <div style={{ 
-        marginTop: '20px',
-        padding: '20px',
-        backgroundColor: '#fff',
-        border: '1px solid #dee2e6',
-        borderRadius: '6px'
-      }}>
-        {/* Your Outlet content will render here */}
-        <Outlet />
+    <div className="admin-shell">
+      <a className="skip-link" href="#admin-content">Skip to admin content</a>
+      <header className="admin-top">
+        <NavLink to="/admin" className="brand-wordmark">UPODHOUKON<span aria-hidden="true">.</span></NavLink>
+        <button type="button" className="ui-button ui-secondary" onClick={onLogout}><LogOut size={17} aria-hidden="true" /> Logout</button>
+      </header>
+      <div className="admin-layout">
+        <aside className="admin-sidebar">
+          <h1>Admin Panel</h1>
+          <nav aria-label="Admin">
+            {SECTIONS.map(({ to, name, icon: Icon }) => (
+              <NavLink key={to} to={to}>{createElement(Icon, { size: 18, 'aria-hidden': true })}{name}</NavLink>
+            ))}
+            <Link to="/"><ArrowUpRight size={18} aria-hidden="true" /> View store</Link>
+          </nav>
+        </aside>
+        <main id="admin-content" className="admin-content" tabIndex={-1}>
+          {notice && <p role="alert" className="shop-notice notice-error">{notice}</p>}
+          {overview && <section className="admin-overview" aria-labelledby="admin-overview-title">
+            <h2 id="admin-overview-title">Manage your store</h2>
+            <div className="admin-overview-grid">
+              {SECTIONS.map(({ to, name, description, icon: Icon }) => (
+                <Link className="admin-overview-card" key={to} to={to}>
+                  {createElement(Icon, { size: 24, 'aria-hidden': true })}<h3>{name}</h3><p>{description}</p>
+                </Link>
+              ))}
+            </div>
+          </section>}
+          <Outlet />
+        </main>
       </div>
     </div>
   );
-};
+}
 
 const AdminApp = () => {
   const [session, setSession] = useState('checking'); // checking | in | out | expired
@@ -254,61 +127,14 @@ const AdminApp = () => {
     }
   };
 
-  // Loading state
   if (session === 'checking') {
-    return (
-      <div style={{ 
-        display: 'flex', 
-        justifyContent: 'center', 
-        alignItems: 'center', 
-        minHeight: '100vh',
-        fontFamily: 'Arial, sans-serif'
-      }}>
-        <div style={{
-          textAlign: 'center',
-          padding: '20px'
-        }}>
-          <div style={{
-            width: '40px',
-            height: '40px',
-            border: '4px solid #f3f3f3',
-            borderTop: '4px solid #007bff',
-            borderRadius: '50%',
-            animation: 'spin 1s linear infinite',
-            margin: '0 auto 15px'
-          }}></div>
-          <div style={{ color: '#666' }}>Checking session...</div>
-        </div>
-      </div>
-    );
+    return <main className="admin-login"><StatePanel kind="loading" title="Checking your session…" /></main>;
   }
 
-  return (
-    <div>
-      {/* Add CSS for spinner animation */}
-      <style>{`
-        @keyframes spin {
-          0% { transform: rotate(0deg); }
-          100% { transform: rotate(360deg); }
-        }
-      `}</style>
-      
-      {session === 'in' ? (
-        <>
-          {notice && <p role="alert">{notice}</p>}
-          <AdminPanel onLogout={handleLogout} />
-        </>
-      ) : (
-        <AdminLogin
-          notice={session === 'expired' ? 'Your session has ended. Please sign in again.' : notice}
-          onLoginSuccess={() => {
-            setNotice('');
-            setSession('in');
-          }}
-        />
-      )}
-    </div>
-  );
+  return session === 'in'
+    ? <AdminPanel notice={notice} onLogout={handleLogout} />
+    : <AdminLogin notice={session === 'expired' ? 'Your session has ended. Please sign in again.' : notice}
+        onLoginSuccess={() => { setNotice(''); setSession('in'); }} />;
 };
 
 export default AdminApp;

@@ -1,34 +1,58 @@
 @import "tailwindcss";
-@tailwind utilities;
-@tailwind utilities;
 
-
-.fade-in {
-    animation: fadeIn 0.3s ease-in;
+:root {
+  color-scheme: light;
+  font-family: "Segoe UI", system-ui, sans-serif;
+  font-size: 100%;
+  --shop-paper: #faf8f1;
+  --shop-white: #fffefa;
+  --shop-ink: #18281e;
+  --shop-muted: #526158;
+  --shop-green: #234733;
+  --shop-green-dark: #193625;
+  --shop-clay: #884d31;
+  --shop-border: #d9d9cc;
+  --shop-parchment: #eee9dc;
+  --shop-soft-green: #e7eee3;
+  --shop-error: #8b3026;
+  --shop-display: Georgia, "Times New Roman", serif;
 }
 
-@keyframes fadeIn {
-    from {
-        opacity: 0;
-        transform: translateY(10px);
-    }
-
-    to {
-        opacity: 1;
-        transform: translateY(0);
-    }
+body {
+  margin: 0;
+  color: var(--shop-ink);
+  background: var(--shop-paper);
+  line-height: 1.55;
 }
 
-.slide-in {
-    animation: slideIn 0.3s ease-out;
+button, select, summary { cursor: pointer; }
+button:disabled { cursor: not-allowed; opacity: .58; }
+:focus-visible {
+  outline: 3px solid var(--shop-clay);
+  outline-offset: 3px;
 }
+[id] { scroll-margin-top: 6rem; }
+p, h1, h2, h3, dd { overflow-wrap: anywhere; }
 
-@keyframes slideIn {
-    from {
-        transform: translateX(100%);
-    }
+.skip-link {
+  position: fixed;
+  z-index: 10000;
+  top: .75rem;
+  left: .75rem;
+  padding: .7rem 1rem;
+  border-radius: .4rem;
+  color: white;
+  background: var(--shop-green);
+  transform: translateY(-180%);
+}
+.skip-link:focus { transform: translateY(0); }
+#main-content:focus, #admin-content:focus { outline: none; }
 
-    to {
-        transform: translateX(0);
-    }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    scroll-behavior: auto !important;
+    animation-duration: .01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: .01ms !important;
+  }
 }

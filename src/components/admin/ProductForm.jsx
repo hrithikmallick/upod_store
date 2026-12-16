@@ -153,7 +153,7 @@ const ProductFields = ({ product }) => {
     <div className="container mt-5">
       <div className="card shadow-sm">
         <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
-          <h4 className="mb-0">{product ? "Update Product" : "Create Product"}</h4>
+          <h2 className="mb-0">{product ? "Update Product" : "Create Product"}</h2>
           <button
             className="btn btn-outline-light btn-sm"
             onClick={() => navigate("/admin/products")}
@@ -289,8 +289,9 @@ const ProductFields = ({ product }) => {
             <div className="row">
               <div className="col-md-4 mb-3">
                 <label htmlFor="admin-stock" className="form-label">Stock</label>
-                <input id="admin-stock" type="number" name="stock" min="0" step="1"
+                <input id="admin-stock" type="number" name="stock" min="0" step="1" aria-describedby="stock-hint"
                   value={formData.stock} onChange={handleChange} className="form-control" required />
+                <p id="stock-hint" className="text-muted text-sm">Enter the total number of units available to order.</p>
               </div>
               <div className="col-md-4 mb-3">
                 <label htmlFor="admin-size" className="form-label">Size (optional)</label>
