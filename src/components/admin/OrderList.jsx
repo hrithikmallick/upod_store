@@ -1,0 +1,398 @@
+import { useState } from "react";
+import Swal from "sweetalert2";
+
+import { api, escapeHtml, formatPaise } from "../../api.js";
+import { useApi } from "../../hooks.js";
+import Pager from "./Pager.jsx";
+
+const STATUSES = ["PLACED", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
+const showError = (error) => Swal.fire("Error", escapeHtml([error.message, ...(error.fields ?? []).map((field) => field.message)].join(" ")), "error");
+
+export default function OrderList() {
+  const [filter, setFilter] = useState({ status: "", page: 1 });
+  const { data, meta, error, loading: isLoading, reload: fetchOrders } = useApi(
+    `/admin/orders?page=${filter.page}&page_size=20${filter.status && `&status=${filter.status}`}`
+  );
+  const orders = data ?? [];
+  const onThisPage = (status) => orders.filter((order) => order.status === status);
+
+  // The list can be stale, so open each order fresh
+  const withOrder = (id, show) => api(`/admin/orders/${id}`).then(({ data: order }) => show(order)).catch(showError);
+
+  // Get status badge class
+  const getStatusBadgeClass = (status) => {
+    switch (status) {
+      case 'PLACED':
+        return 'badge bg-warning text-dark';
+      case 'CONFIRMED':
+      case 'PROCESSING':
+        return 'badge bg-primary';
+      case 'SHIPPED':
+        return 'badge bg-secondary';
+      case 'DELIVERED':
+        return 'badge bg-success';
+      case 'CANCELLED':
+        return 'badge bg-danger';
+      default:
+        return 'badge bg-light text-dark';
+    }
+  };
+
+  // Update order status
+  const handleUpdateStatus = async (order) => {
+    const { value: formValues } = await Swal.fire({
+      titleText: `Update Order Status - ${order.order_code}`,
+      html: `
+        <div class="container-fluid">
+          <div class="row mb-3">
+            <div class="col-12">
+              <label for="status" class="form-label fw-bold">Status:</label>
+              <select id="status" class="form-select">
+                ${[order.status, ...order.next_statuses].map((status) =>
+                  `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <div class="col-12">
+              <label for="payment_status" class="form-label fw-bold">Payment Status:</label>
+              <select id="payment_status" class="form-select">
+                ${["PENDING", "PAID"].map((status) =>
+                  `<option value="${status}"${status === order.payment_status ? " selected" : ""}>${status}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <div class="col-12">
+              <label for="status_remarks" class="form-label fw-bold">Status Remarks:</label>
+              <textarea id="status_remarks" class="form-control" rows="3" placeholder="Enter status remarks...">${escapeHtml(order.status_remarks || '')}</textarea>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <div class="col-12">
+              <label for="remarks" class="form-label fw-bold">General Remarks:</label>
+              <textarea id="remarks" class="form-control" rows="3" placeholder="Enter general remarks...">${escapeHtml(order.remarks || '')}</textarea>
+            </div>
+          </div>
+        </div>
+      `,
+      showCancelButton: true,
+      confirmButtonText: 'Update Status',
+      cancelButtonText: 'Cancel',
+      width: '600px',
+      preConfirm: () => {
+        const changes = Object.fromEntries(["status", "payment_status", "status_remarks", "remarks"]
+          .map((name) => [name, document.getElementById(name).value.trim()])
+          .filter(([name, value]) => value !== (order[name] ?? "")));
+        if (!Object.keys(changes).length) {
+          Swal.showValidationMessage('Nothing has been changed');
+          return false;
+        }
+        return changes;
+      }
+    });
+
+    if (formValues) {
+      try {
+        await api(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: formValues });
+        Swal.fire("Success", "Order updated successfully", "success");
+      } catch (failure) {
+        showError(failure);
+      }
+      fetchOrders();
+    }
+  };
+
+  // View order details
+  const handleViewOrder = (order) => {
+    
+    const itemsHtml = order.items.map(item => `
+      <tr>
+        <td>${escapeHtml(item.product_code)}</td>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${escapeHtml(item.size || "—")}</td>
+        <td class="text-center">${escapeHtml(item.quantity)}</td>
+        <td class="text-end">${formatPaise(item.unit_price_paise)}</td>
+        <td class="text-end fw-bold">${formatPaise(item.line_total_paise)}</td>
+      </tr>
+    `).join('');
+
+    const totalAmount = formatPaise(order.total_paise);
+
+    Swal.fire({
+      titleText: `Order Details - ${order.order_code}`,
+      html: `
+        <div class="container-fluid text-start">
+          <!-- Customer Information -->
+          <div class="card mb-3">
+            <div class="card-header bg-primary text-white">
+              <h6 class="mb-0"><i class="fas fa-user me-2"></i>Customer Information</h6>
+            </div>
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-6">
+                  <p class="mb-1"><strong>Name:</strong> ${escapeHtml(order.customer.name)}</p>
+                  <p class="mb-1"><strong>Email:</strong> ${escapeHtml(order.customer.email)}</p>
+                  <p class="mb-0"><strong>Phone:</strong> ${escapeHtml(order.customer.phone)}</p>
+                </div>
+                <div class="col-md-6">
+                  <p class="mb-1"><strong>City:</strong> ${escapeHtml(order.customer.city)}</p>
+                  <p class="mb-1"><strong>District:</strong> ${escapeHtml(order.customer.district)}</p>
+                  <p class="mb-0"><strong>Pincode:</strong> ${escapeHtml(order.customer.pincode)}</p>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Address Information -->
+          <div class="card mb-3">
+            <div class="card-header bg-info text-white">
+              <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Delivery Address</h6>
+            </div>
+            <div class="card-body">
+              <p class="mb-1">${escapeHtml(order.customer.address_line_1)}</p>
+              ${order.customer.address_line_2 ? `<p class="mb-1">${escapeHtml(order.customer.address_line_2)}</p>` : ''}
+              ${order.customer.landmark ? `<p class="mb-0"><strong>Landmark:</strong> ${escapeHtml(order.customer.landmark)}</p>` : ''}
+            </div>
+          </div>
+
+          <!-- Order Information -->
+          <div class="card mb-3">
+            <div class="card-header bg-success text-white">
+              <h6 class="mb-0"><i class="fas fa-shopping-cart me-2"></i>Order Information</h6>
+            </div>
+            <div class="card-body">
+              <div class="row">
+                <div class="col-md-6">
+                  <p class="mb-1"><strong>Order Date:</strong> ${new Date(order.created_at).toLocaleString()}</p>
+                  <p class="mb-0"><strong>Status:</strong> <span class="${getStatusBadgeClass(order.status)}">${escapeHtml(order.status)}</span></p>
+                </div>
+                <div class="col-md-6">
+                  <p class="mb-1"><strong>Total Amount:</strong> <span class="fw-bold text-success">${totalAmount}</span></p>
+                  <p class="mb-1"><strong>Total Items:</strong> ${order.items.length}</p>
+                  <p class="mb-0"><strong>Payment:</strong> Cash on Delivery, ${escapeHtml(order.payment_status)}</p>
+                </div>
+              </div>
+              ${order.status_remarks ? `<p class="mb-1 mt-2"><strong>Status Remarks:</strong> ${escapeHtml(order.status_remarks)}</p>` : ''}
+              ${order.remarks ? `<p class="mb-0"><strong>Remarks:</strong> ${escapeHtml(order.remarks)}</p>` : ''}
+            </div>
+          </div>
+
+          <!-- Order Items -->
+          <div class="card">
+            <div class="card-header bg-warning text-dark">
+              <h6 class="mb-0"><i class="fas fa-list me-2"></i>Order Items</h6>
+            </div>
+            <div class="card-body">
+              <div class="table-responsive">
+                <table class="table table-sm table-bordered">
+                  <thead class="table-light">
+                    <tr>
+                      <th>Product Code</th>
+                      <th>Product Name</th>
+                      <th>Size</th>
+                      <th class="text-center">Qty</th>
+                      <th class="text-end">Price</th>
+                      <th class="text-end">Total</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${itemsHtml}
+                  </tbody>
+                  <tfoot class="table-dark">
+                    <tr>
+                      <td colspan="5" class="text-end fw-bold">Grand Total:</td>
+                      <td class="text-end fw-bold">${totalAmount}</td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          </div>
+        </div>
+      `,
+      showConfirmButton: true,
+      confirmButtonText: 'Close',
+      width: '900px',
+      customClass: {
+        htmlContainer: 'text-start'
+      }
+    });
+  };
+
+  return (
+    <div className="container-fluid mt-4">
+      <div className="d-flex justify-content-between align-items-center mb-4">
+        <h2 className="mb-0">
+          <i className="fas fa-shopping-cart me-2"></i>Order Management
+        </h2>
+        <select
+          aria-label="Filter by status"
+          className="form-select w-auto ms-auto me-2"
+          value={filter.status}
+          onChange={(event) => setFilter({ status: event.target.value, page: 1 })}
+        >
+          <option value="">All statuses</option>
+          {STATUSES.map((status) => <option key={status}>{status}</option>)}
+        </select>
+        <button 
+          onClick={fetchOrders}
+          className="btn btn-outline-primary"
+          disabled={isLoading}
+        >
+          <i className="fas fa-refresh me-1"></i>
+          {isLoading ? 'Refreshing...' : 'Refresh'}
+        </button>
+      </div>
+
+      {isLoading ? (
+        <div className="text-center py-5">
+          <div className="spinner-border text-primary" role="status">
+            <span className="visually-hidden">Loading...</span>
+          </div>
+          <p className="mt-2 text-muted">Loading orders...</p>
+        </div>
+      ) : error ? (
+        <div role="alert" className="alert alert-danger">{error.message}</div>
+      ) : orders.length > 0 ? (
+        <div className="table-responsive">
+          <table className="table table-bordered table-hover align-middle">
+            <thead className="table-dark">
+              <tr>
+                <th>Order Code</th>
+                <th>Customer</th>
+                <th>Contact</th>
+                <th>Order Date</th>
+                <th>Status</th>
+                <th>Items</th>
+                <th>Total Amount</th>
+                <th>Actions</th>
+              </tr>
+            </thead>
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order.id}>
+                  <td>
+                    <strong className="text-primary">{order.order_code}</strong>
+                  </td>
+                  <td>
+                    <div>
+                      <strong>{order.customer.name}</strong>
+                      <br />
+                      <small className="text-muted">{order.customer.city}, {order.customer.district}</small>
+                    </div>
+                  </td>
+                  <td>
+                    <div>
+                      <i className="fas fa-envelope me-1"></i>{order.customer.email}
+                      <br />
+                      <i className="fas fa-phone me-1"></i>{order.customer.phone}
+                    </div>
+                  </td>
+                  <td>
+                    <span>{new Date(order.created_at).toLocaleDateString()}</span>
+                    <br />
+                    <small className="text-muted">
+                      {new Date(order.created_at).toLocaleTimeString()}
+                    </small>
+                  </td>
+                  <td>
+                    <span className={getStatusBadgeClass(order.status)}>
+                      {order.status}
+                    </span>
+                    <br />
+                    <small className="text-muted">Payment: {order.payment_status}</small>
+                  </td>
+                  <td>
+                    <span className="badge bg-info">
+                      {order.items.length} item{order.items.length !== 1 ? 's' : ''}
+                    </span>
+                  </td>
+                  <td>
+                    <strong className="text-success">
+                      {formatPaise(order.total_paise)}
+                    </strong>
+                  </td>
+                  <td>
+                    <div className="btn-group-vertical" role="group">
+                      <button
+                        onClick={() => withOrder(order.id, handleViewOrder)}
+                        className="btn btn-sm btn-outline-info mb-1"
+                        title="View Order Details"
+                      >
+                        <i className="fas fa-eye me-1"></i>View
+                      </button>
+                      <button
+                        onClick={() => withOrder(order.id, handleUpdateStatus)}
+                        className="btn btn-sm btn-outline-warning"
+                        title="Update Status"
+                      >
+                        <i className="fas fa-edit me-1"></i>Update
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <div className="text-center py-5">
+          <div className="mb-3">
+            <i className="fas fa-shopping-cart fa-4x text-muted"></i>
+          </div>
+          <h4 className="text-muted">{filter.status ? `No ${filter.status} orders` : "No Orders Generated Yet"}</h4>
+          <p className="text-muted">
+            Orders will appear here once customers start placing orders.
+          </p>
+        </div>
+      )}
+
+      {meta && <Pager meta={meta} onPage={(page) => setFilter({ ...filter, page })} />}
+
+      {/* Summary Cards */}
+      {orders.length > 0 && (
+        <div className="row mt-4">
+          <div className="col-md-3">
+            <div className="card text-center border-primary">
+              <div className="card-body">
+                <h5 className="card-title text-primary">{filter.status ? `${filter.status} Orders` : "Total Orders"}</h5>
+                <h3 className="text-primary">{meta.total}</h3>
+              </div>
+            </div>
+          </div>
+          <div className="col-md-3">
+            <div className="card text-center border-warning">
+              <div className="card-body">
+                <h5 className="card-title text-warning">New Orders (this page)</h5>
+                <h3 className="text-warning">
+                  {onThisPage("PLACED").length}
+                </h3>
+              </div>
+            </div>
+          </div>
+          <div className="col-md-3">
+            <div className="card text-center border-success">
+              <div className="card-body">
+                <h5 className="card-title text-success">Delivered Orders (this page)</h5>
+                <h3 className="text-success">
+                  {onThisPage("DELIVERED").length}
+                </h3>
+              </div>
+            </div>
+          </div>
+          <div className="col-md-3">
+            <div className="card text-center border-info">
+              <div className="card-body">
+                <h5 className="card-title text-info">Delivered Revenue (this page)</h5>
+                <h3 className="text-info">
+                  {formatPaise(onThisPage("DELIVERED").reduce((total, order) => total + order.total_paise, 0))}
+                </h3>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
