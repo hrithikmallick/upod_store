@@ -1,9 +1,9 @@
 // import { useState } from "react";
-// import { motion, AnimatePresence } from "framer-motion";
+// import { motion as Motion, AnimatePresence } from "framer-motion";
 // import { ShoppingCart } from "lucide-react";
 // import { useNavigate, useLocation } from "react-router-dom";
 
-// const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
+// const Navigation = ({ currentPage, cartCount }) => {
 //   const [isMenuOpen, setIsMenuOpen] = useState(false);
 //   const navigate = useNavigate();
 //   const location = useLocation();
@@ -18,7 +18,7 @@
 //         <div className="flex justify-between items-center h-20">
 
 //           {/* Logo */}
-//           <motion.div
+//           <Motion.div
 //             initial={{ opacity: 0, y: -10 }}
 //             animate={{ opacity: 1, y: 0 }}
 //             transition={{ duration: 0.6 }}
@@ -28,12 +28,12 @@
 //             <span className="bg-gray-50 bg-clip-text text-transparent">
 //               UPODHOUKON
 //             </span>
-//           </motion.div>
+//           </Motion.div>
 
 //           {/* Desktop Menu */}
 //           <div className="hidden md:flex items-center space-x-6">
 //             {pages.map((page) => (
-//               <motion.button
+//               <Motion.button
 //                 key={page}
 //                 whileHover={{ scale: 1.1 }}
 //                 onClick={() => {
@@ -48,12 +48,12 @@
 //                     after:bg-white after:w-0 after:transition-all after:duration-300`}
 //               >
 //                 {page.charAt(0).toUpperCase() + page.slice(1)}
-//               </motion.button>
+//               </Motion.button>
 //             ))}
 
 
 //             {/* Cart */}
-//             <motion.button
+//             <Motion.button
 //               whileHover={{ scale: 1.05 }}
 //               onClick={() => navigate(`/${isLifestyle ? "lifestyle" : "cart"}/cart`)}
 //               className="relative flex items-center gap-2 bg-white text-orange-600 px-5 py-2 rounded-full font-semibold shadow-md hover:bg-yellow-100 transition-all"
@@ -61,16 +61,16 @@
 //               <ShoppingCart className="w-5 h-5" />
 //               Cart
 //               {cartCount > 0 && (
-//                 <motion.span
+//                 <Motion.span
 //                   initial={{ scale: 0 }}
 //                   animate={{ scale: 1 }}
 //                   transition={{ type: "spring", stiffness: 200 }}
 //                   className="absolute -top-2 -right-2 bg-red-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full"
 //                 >
 //                   {cartCount}
-//                 </motion.span>
+//                 </Motion.span>
 //               )}
-//             </motion.button>
+//             </Motion.button>
 //           </div>
 
 //           {/* Mobile Hamburger */}
@@ -88,7 +88,7 @@
 //       {/* Mobile Menu */}
 //       <AnimatePresence>
 //         {isMenuOpen && (
-//           <motion.div
+//           <Motion.div
 //             initial={{ y: -20, opacity: 0 }}
 //             animate={{ y: 0, opacity: 1 }}
 //             exit={{ y: -20, opacity: 0 }}
@@ -125,7 +125,7 @@
 //                 </span>
 //               )}
 //             </button>
-//           </motion.div>
+//           </Motion.div>
 //         )}
 //       </AnimatePresence>
 //     </nav>
@@ -135,11 +135,11 @@
 // export default Navigation;
 
 // import { useState } from "react";
-// import { motion, AnimatePresence } from "framer-motion";
+// import { motion as Motion, AnimatePresence } from "framer-motion";
 // import { ShoppingCart, Home, Grid } from "lucide-react";
 // import { useNavigate, useLocation } from "react-router-dom";
 
-// const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
+// const Navigation = ({ currentPage, cartCount }) => {
 //   const [isMenuOpen, setIsMenuOpen] = useState(false);
 //   const navigate = useNavigate();
 //   const location = useLocation();
@@ -157,7 +157,7 @@
 //         <div className="mx-auto px-4 sm:px-6 lg:px-8">
 //           <div className="flex justify-between items-center h-20">
 //             {/* Logo */}
-//             <motion.div
+//             <Motion.div
 //               initial={{ opacity: 0, y: -10 }}
 //               animate={{ opacity: 1, y: 0 }}
 //               transition={{ duration: 0.6 }}
@@ -167,12 +167,12 @@
 //               <span className="bg-gray-50 bg-clip-text text-transparent">
 //                 UPODHOUKON
 //               </span>
-//             </motion.div>
+//             </Motion.div>
 
 //             {/* Desktop Menu */}
 //             <div className="hidden md:flex items-center space-x-6">
 //               {pages.map((page) => (
-//                 <motion.button
+//                 <Motion.button
 //                   key={page}
 //                   whileHover={{ scale: 1.1 }}
 //                   onClick={() => {
@@ -191,11 +191,11 @@
 //                     after:bg-white after:w-0 after:transition-all after:duration-300`}
 //                 >
 //                   {page.charAt(0).toUpperCase() + page.slice(1)}
-//                 </motion.button>
+//                 </Motion.button>
 //               ))}
 
 //               {/* Cart */}
-//               <motion.button
+//               <Motion.button
 //                 whileHover={{ scale: 1.05 }}
 //                 onClick={() =>
 //                   navigate(`/${isLifestyle ? "lifestyle" : "cart"}/cart`)
@@ -205,16 +205,16 @@
 //                 <ShoppingCart className="w-5 h-5" />
 //                 Cart
 //                 {cartCount > 0 && (
-//                   <motion.span
+//                   <Motion.span
 //                     initial={{ scale: 0 }}
 //                     animate={{ scale: 1 }}
 //                     transition={{ type: "spring", stiffness: 200 }}
 //                     className="absolute -top-2 -right-2 bg-red-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full"
 //                   >
 //                     {cartCount}
-//                   </motion.span>
+//                   </Motion.span>
 //                 )}
-//               </motion.button>
+//               </Motion.button>
 //             </div>
 //           </div>
 //         </div>
@@ -224,7 +224,7 @@
 //       <div className="md:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-md shadow-2xl z-50 border-t border-gray-200">
 //         <div className="flex justify-around items-center py-2">
 //           {/* Home Button */}
-//           <motion.button
+//           <Motion.button
 //             whileTap={{ scale: 0.9 }}
 //             whileHover={{ scale: 1.1 }}
 //             onClick={() =>
@@ -235,10 +235,10 @@
 //           >
 //             <Home className="w-6 h-6 mb-1" />
 //             Home
-//           </motion.button>
+//           </Motion.button>
 
 //           {/* Categories Button */}
-//           <motion.button
+//           <Motion.button
 //             whileTap={{ scale: 0.9 }}
 //             whileHover={{ scale: 1.1 }}
 //             onClick={() => navigate("/categories")}
@@ -247,10 +247,10 @@
 //           >
 //             <Grid className="w-6 h-6 mb-1" />
 //             Categories
-//           </motion.button>
+//           </Motion.button>
 
 //           {/* Cart Button */}
-//           <motion.button
+//           <Motion.button
 //             whileTap={{ scale: 0.9 }}
 //             whileHover={{ scale: 1.1 }}
 //             onClick={() =>
@@ -262,15 +262,15 @@
 //             <ShoppingCart className="w-6 h-6 mb-1" />
 //             Cart
 //             {cartCount > 0 && (
-//               <motion.span
+//               <Motion.span
 //                 initial={{ scale: 0 }}
 //                 animate={{ scale: 1 }}
 //                 className="absolute -top-1 right-3 bg-red-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full shadow-md"
 //               >
 //                 {cartCount}
-//               </motion.span>
+//               </Motion.span>
 //             )}
-//           </motion.button>
+//           </Motion.button>
 //         </div>
 //       </div>
 //     </>
@@ -280,13 +280,11 @@
 // export default Navigation;
 
 
-import { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import { ShoppingCart, Home, Grid } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
 
-const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
+const Navigation = ({ currentPage, cartCount }) => {
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -304,7 +302,7 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
         <div className="mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex justify-between items-center h-20">
             {/* Logo */}
-            <motion.div
+            <Motion.div
               initial={{ opacity: 0, y: -10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.6 }}
@@ -314,12 +312,12 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
               <span className="bg-gray-50 bg-clip-text text-transparent">
                 UPODHOUKON
               </span>
-            </motion.div>
+            </Motion.div>
 
             {/* Desktop Menu */}
             <div className="hidden md:flex items-center space-x-6">
               {pages.map((page) => (
-                <motion.button
+                <Motion.button
                   key={page}
                   whileHover={{ scale: 1.1 }}
                   onClick={() => {
@@ -339,11 +337,11 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
                     after:bg-white after:w-0 after:transition-all after:duration-300`}
                 >
                   {page.charAt(0).toUpperCase() + page.slice(1)}
-                </motion.button>
+                </Motion.button>
               ))}
 
               {/* Cart */}
-              <motion.button
+              <Motion.button
                 whileHover={{ scale: 1.05 }}
                 onClick={() =>
                   navigate(`/${isLifestyle ? "lifestyle" : "cart"}/cart`)
@@ -353,16 +351,16 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
                 <ShoppingCart className="w-5 h-5" />
                 Cart
                 {cartCount > 0 && (
-                  <motion.span
+                  <Motion.span
                     initial={{ scale: 0 }}
                     animate={{ scale: 1 }}
                     transition={{ type: "spring", stiffness: 200 }}
                     className="absolute -top-2 -right-2 bg-red-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full"
                   >
                     {cartCount}
-                  </motion.span>
+                  </Motion.span>
                 )}
-              </motion.button>
+              </Motion.button>
             </div>
           </div>
         </div>
@@ -372,7 +370,7 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
       <div className="md:hidden fixed bottom-0 left-0 w-full bg-white/90 backdrop-blur-md shadow-2xl z-50 border-t border-gray-200">
         <div className="flex justify-around items-end py-2 relative">
           {/* Home Button */}
-          <motion.button
+          <Motion.button
             whileTap={{ scale: 0.9 }}
             whileHover={{ scale: 1.05 }}
             onClick={() => navigate(`/${isLifestyle ? "lifestyle" : "categories"}`)}
@@ -388,10 +386,10 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
               }`}
             />
             <span className="text-xs font-semibold">Home</span>
-          </motion.button>
+          </Motion.button>
 
           {/* Categories Button */}
-          <motion.button
+          <Motion.button
             whileTap={{ scale: 0.9 }}
             whileHover={{ scale: 1.05 }}
             onClick={() => navigate("/categories")}
@@ -407,10 +405,10 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
               }`}
             />
             <span className="text-xs font-semibold">Categories</span>
-          </motion.button>
+          </Motion.button>
 
           {/* Cart Button */}
-          <motion.button
+          <Motion.button
             whileTap={{ scale: 0.9 }}
             whileHover={{ scale: 1.05 }}
             onClick={() =>
@@ -431,15 +429,15 @@ const Navigation = ({ currentPage, setCurrentPage, cartCount }) => {
 
             {/* Cart Count */}
             {cartCount > 0 && (
-              <motion.span
+              <Motion.span
                 initial={{ scale: 0 }}
                 animate={{ scale: 1 }}
                 className="absolute -top-2 right-4 bg-red-600 text-white text-xs w-5 h-5 flex items-center justify-center rounded-full shadow-md"
               >
                 {cartCount}
-              </motion.span>
+              </Motion.span>
             )}
-          </motion.button>
+          </Motion.button>
         </div>
       </div>
     </>

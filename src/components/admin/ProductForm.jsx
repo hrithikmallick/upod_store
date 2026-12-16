@@ -1,54 +1,65 @@
-import { useState, useEffect, useRef } from "react";
-import axios from "axios";
+import { useRef, useState } from "react";
+import { useNavigate, useParams } from "react-router-dom";
 import Swal from "sweetalert2";
 
-const API_BASE = "http://localhost/upod/api"; // 👈 change if needed
+import { api, toPaise } from "../../api.js";
+import { useApi } from "../../hooks.js";
+import ProductImage from "../ProductImage.jsx";
 
-const ProductForm = () => {
-  const [formData, setFormData] = useState({
-    product_name: "",
-    category: "",
-    subcategory: "",
-    price: "",
-    discount_amount: "",
-    total_amount: "",
-    discount_percentage: "",
-    description: "",
+const MAX_IMAGE_BYTES = 700_000;
+const MAX_IMAGE_SIDE = 1200;
+
+// Phone photos are several megabytes, so shrink them here before uploading.
+async function toJpeg(file) {
+  const bitmap = await createImageBitmap(file).catch(() => {
+    throw new Error("That file is not an image this browser can read. Please use a JPEG, PNG or WebP.");
   });
+  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff"; // JPEG has no transparency
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  for (const quality of [0.85, 0.7, 0.5, 0.3]) {
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    if (blob && blob.size <= MAX_IMAGE_BYTES) return blob;
+  }
+  throw new Error("That image is too large even after shrinking. Please choose another one.");
+}
 
+const rupees = (paise) => (paise / 100).toFixed(2);
+
+const toFormData = (product) => ({
+  name: product?.name ?? "",
+  category_id: String(product?.category_id ?? ""),
+  subcategory_id: String(product?.subcategory_id ?? ""),
+  price: product ? rupees(product.list_price_paise) : "",
+  discount_amount: product?.discount_paise ? rupees(product.discount_paise) : "",
+  total_amount: product ? rupees(product.price_paise) : "",
+  discount_percentage: product?.discount_paise
+    ? ((product.discount_paise / product.list_price_paise) * 100).toFixed(2)
+    : "",
+  stock: String(product?.stock ?? 0),
+  emoji: product?.emoji ?? "",
+  size: product?.size ?? "",
+  description: product?.description ?? "",
+});
+
+const ProductFields = ({ product }) => {
+  const navigate = useNavigate();
+  const [formData, setFormData] = useState(() => toFormData(product));
+  // The stock this form was opened with. The server refuses the edit if orders changed it since.
+  const [knownStock, setKnownStock] = useState(product?.stock);
   const [file, setFile] = useState(null);
-  const [categories, setCategories] = useState([]);
-  const [subcategories, setSubcategories] = useState([]);
-  const fileInputRef = useRef(null); 
+  const [busy, setBusy] = useState(false);
+  const fileInputRef = useRef(null);
 
-  useEffect(() => {
-    axios
-      .get(`${API_BASE}/category.php`)
-      .then((res) => {
-        if (res.data.status === "success") {
-          setCategories(res.data.data);
-        }
-      })
-      .catch((err) => console.error("Category fetch error:", err));
-  }, []);
-
-  // Fetch subcategories when category changes (left unchanged)
-  useEffect(() => {
-    if (formData.category) {
-      axios
-        .get(`${API_BASE}/category.php?id=${formData.category}`)
-        .then((res) => {
-          if (res.data.status === "success") {
-            setSubcategories(res.data.data);
-          } else {
-            setSubcategories([]);
-          }
-        })
-        .catch((err) => console.error("Subcategory fetch error:", err));
-    } else {
-      setSubcategories([]);
-    }
-  }, [formData.category]);
+  const { data: categories = [], error: categoryError } = useApi("/admin/categories");
+  const subcategories = categories.find((cat) => String(cat.id) === formData.category_id)?.subcategories ?? [];
+  const selectable = (entries, selected) =>
+    entries.filter((entry) => entry.status !== "inactive" || String(entry.id) === selected);
 
   /**
    * Robust change handler:
@@ -63,144 +74,108 @@ const ProductForm = () => {
     const { name, value } = e.target;
 
     setFormData((prev) => {
-      // copy and set the raw value first (keeps user typing intact)
       const updated = { ...prev, [name]: value };
+      if (name === "category_id") updated.subcategory_id = "";
+      const price = parseFloat(updated.price) || 0;
+      const amount = parseFloat(updated.discount_amount);
+      const percentage = parseFloat(updated.discount_percentage);
 
-      // parse numbers for calculation (fallback to 0)
-      const priceNum = parseFloat(updated.price) || 0;
-      const discAmtNum = parseFloat(updated.discount_amount) || 0;
-      const discPercNum = parseFloat(updated.discount_percentage) || 0;
-
-      if (name === "price") {
-        // Price changed: prefer percentage if provided, else amount if provided
-        if (
-          updated.discount_percentage !== "" &&
-          !isNaN(parseFloat(updated.discount_percentage))
-        ) {
-          const newAmt =
-            (priceNum * (parseFloat(updated.discount_percentage) || 0)) / 100;
-          updated.discount_amount = newAmt.toFixed(2);
-        } else if (
-          updated.discount_amount !== "" &&
-          !isNaN(parseFloat(updated.discount_amount))
-        ) {
-          const newPerc =
-            priceNum > 0
-              ? (parseFloat(updated.discount_amount) / priceNum) * 100
-              : 0;
-          updated.discount_percentage = newPerc.toFixed(2);
-        }
-      } else if (name === "discount_amount") {
-        // If user cleared field, clear percentage too
-        if (updated.discount_amount === "") {
-          updated.discount_percentage = "";
-        } else {
-          const amt = parseFloat(updated.discount_amount) || 0;
-          const perc = priceNum > 0 ? (amt / priceNum) * 100 : 0;
-          updated.discount_percentage = perc.toFixed(2);
-        }
-      } else if (name === "discount_percentage") {
-        // If user cleared field, clear amount too
-        if (updated.discount_percentage === "") {
-          updated.discount_amount = "";
-        } else {
-          const perc = parseFloat(updated.discount_percentage) || 0;
-          const amt = (priceNum * perc) / 100;
-          updated.discount_amount = amt.toFixed(2);
-        }
+      if (name === "discount_percentage" || (name === "price" && !isNaN(percentage))) {
+        updated.discount_amount = isNaN(percentage) ? "" : ((price * percentage) / 100).toFixed(2);
+      } else if (name === "discount_amount" || name === "price") {
+        updated.discount_percentage = isNaN(amount) ? "" : (price > 0 ? (amount / price) * 100 : 0).toFixed(2);
       }
 
-      // Always update total_amount = price - discount_amount
-      const finalDiscount = parseFloat(updated.discount_amount) || 0;
-      const total = priceNum - finalDiscount;
-      // Show 2 decimals (string)
-      updated.total_amount = total.toFixed(2);
-
+      updated.total_amount = (price - (parseFloat(updated.discount_amount) || 0)).toFixed(2);
       return updated;
     });
   };
 
-  // File handler (unchanged)
-  const handleFileChange = (e) => {
-    setFile(e.target.files[0] || null);
-  };
-
-  // Submit (unchanged except small robustness)
   const handleSubmit = async (e) => {
     e.preventDefault();
-    const submitData = new FormData();
-
-    Object.keys(formData).forEach((key) => {
-      submitData.append(key, formData[key] ?? "");
-    });
-
-    if (file) {
-      submitData.append("product_image", file);
-    }
-
+    setBusy(true);
+    const stock = Number(formData.stock);
+    let saved;
     try {
-      const res = await fetch(`${API_BASE}/product.php`, {
-        method: "POST",
-        body: submitData,
+      const image = file && await toJpeg(file);
+      const body = {
+        name: formData.name.trim(),
+        description: formData.description.trim(),
+        category_id: Number(formData.category_id),
+        subcategory_id: Number(formData.subcategory_id) || null,
+        list_price_paise: toPaise(formData.price),
+        discount_paise: toPaise(formData.discount_amount),
+        emoji: formData.emoji.trim() || null,
+        size: formData.size.trim() || null,
+        ...(!product && { stock }),
+        ...(product && stock !== knownStock && { stock, expected_stock: knownStock }),
+      };
+      ({ data: saved } = await api(product ? `/admin/products/${product.id}` : "/admin/products", {
+        method: product ? "PATCH" : "POST",
+        body,
+      }));
+      if (image) await api(`/admin/products/${saved.id}/image`, { method: "PUT", body: image });
+      await Swal.fire({
+        icon: "success",
+        title: product ? "Product updated successfully!" : "Product created successfully!",
+        timer: 3000,
+        showConfirmButton: false,
       });
-
-      const data = await res.json();
-
-      if (data.status === "success") {
-        Swal.fire({
-          icon: "success",
-          title: data.message || "Product created successfully!",
-          timer: 3000,
-          showConfirmButton: false,
-        }).then(() => {
-          // Reset form
-          setFormData({
-            product_name: "",
-            category: "",
-            subcategory: "",
-            price: "",
-            discount_amount: "",
-            total_amount: "",
-            discount_percentage: "",
-            description: "",
-          });
-          setFile(null);
-          setSubcategories([]);
-
-          if (fileInputRef.current) {
-            fileInputRef.current.value = "";
-          }
-        });
-      } else {
-        Swal.fire({
-          icon: "error",
-          title: data.message || "Failed to create product",
-        });
+      if (product) {
+        navigate("/admin/products");
+        return;
       }
+      setFormData(toFormData());
+      setFile(null);
+      fileInputRef.current.value = "";
     } catch (error) {
-      console.error(error);
-      Swal.fire({
-        icon: "error",
-        title: "Something went wrong!",
-      });
+      if (saved) {
+        await Swal.fire({ icon: "warning", title: "Product saved, but the image was not uploaded", text: error.message });
+        navigate(product ? "/admin/products" : `/admin/products/update/${saved.id}`);
+        return;
+      }
+      let text = [error.message, ...(error.fields ?? []).map((field) => field.message)].join(" ");
+      if (error.code === "stock_changed") {
+        const latest = await api(`/admin/products/${product.id}`).then(({ data }) => data, () => null);
+        if (latest) {
+          setKnownStock(latest.stock);
+          setFormData((prev) => ({ ...prev, stock: String(latest.stock) }));
+          text = `The stock changed to ${latest.stock} while you were editing. Check the stock field and save again.`;
+        }
+      }
+      Swal.fire({ icon: "error", title: product ? "Failed to update product" : "Failed to create product", text });
+    } finally {
+      setBusy(false);
     }
   };
 
   return (
     <div className="container mt-5">
       <div className="card shadow-sm">
-        <div className="card-header bg-primary text-white">
-          <h4 className="mb-0">Create Product</h4>
+        <div className="card-header bg-primary text-white d-flex justify-content-between align-items-center">
+          <h4 className="mb-0">{product ? "Update Product" : "Create Product"}</h4>
+          <button
+            className="btn btn-outline-light btn-sm"
+            onClick={() => navigate("/admin/products")}
+          >
+            <i className="fas fa-arrow-left me-1"></i> Back to Products
+          </button>
         </div>
         <div className="card-body">
+          {categoryError && <p role="alert" className="alert alert-danger">{categoryError.message}</p>}
           <form onSubmit={handleSubmit}>
+            {product && (
+              <p className="text-muted">Product code: <strong>{product.product_code}</strong> ({product.status})</p>
+            )}
+
             {/* Product Name */}
             <div className="mb-3">
-              <label className="form-label">Product Name</label>
+              <label htmlFor="admin-name" className="form-label">Product Name</label>
               <input
+                id="admin-name"
                 type="text"
-                name="product_name"
-                value={formData.product_name}
+                name="name"
+                value={formData.name}
                 onChange={handleChange}
                 className="form-control"
                 placeholder="Enter product name"
@@ -210,16 +185,17 @@ const ProductForm = () => {
 
             {/* Category */}
             <div className="mb-3">
-              <label className="form-label">Category</label>
+              <label htmlFor="admin-category" className="form-label">Category</label>
               <select
-                name="category"
-                value={formData.category}
+                id="admin-category"
+                name="category_id"
+                value={formData.category_id}
                 onChange={handleChange}
                 className="form-select"
                 required
               >
                 <option value="">-- Select Category --</option>
-                {categories.map((cat) => (
+                {selectable(categories, formData.category_id).map((cat) => (
                   <option key={cat.id} value={cat.id}>
                     {cat.name}
                   </option>
@@ -229,16 +205,16 @@ const ProductForm = () => {
 
             {/* Subcategory */}
             <div className="mb-3">
-              <label className="form-label">Subcategory</label>
+              <label htmlFor="admin-subcategory" className="form-label">Subcategory (optional)</label>
               <select
-                name="subcategory"
-                value={formData.subcategory}
+                id="admin-subcategory"
+                name="subcategory_id"
+                value={formData.subcategory_id}
                 onChange={handleChange}
                 className="form-select"
-                required
               >
-                <option value="">-- Select Subcategory --</option>
-                {subcategories.map((sub) => (
+                <option value="">-- No Subcategory --</option>
+                {selectable(subcategories, formData.subcategory_id).map((sub) => (
                   <option key={sub.id} value={sub.id}>
                     {sub.name}
                   </option>
@@ -249,10 +225,12 @@ const ProductForm = () => {
             {/* Row for price/discount */}
             <div className="row">
               <div className="col-md-6 mb-3">
-                <label className="form-label">Price</label>
+                <label htmlFor="admin-price" className="form-label">Price</label>
                 <input
+                  id="admin-price"
                   type="number"
                   step="0.01"
+                  min="0"
                   name="price"
                   value={formData.price}
                   onChange={handleChange}
@@ -262,10 +240,12 @@ const ProductForm = () => {
                 />
               </div>
               <div className="col-md-6 mb-3">
-                <label className="form-label">Discount Amount</label>
+                <label htmlFor="admin-discount" className="form-label">Discount Amount</label>
                 <input
+                  id="admin-discount"
                   type="number"
                   step="0.01"
+                  min="0"
                   name="discount_amount"
                   value={formData.discount_amount}
                   onChange={handleChange}
@@ -278,8 +258,9 @@ const ProductForm = () => {
             {/* Row for total/percentage */}
             <div className="row">
               <div className="col-md-6 mb-3">
-                <label className="form-label">Total Amount</label>
+                <label htmlFor="admin-total" className="form-label">Total Amount</label>
                 <input
+                  id="admin-total"
                   type="number"
                   name="total_amount"
                   value={formData.total_amount}
@@ -288,10 +269,13 @@ const ProductForm = () => {
                 />
               </div>
               <div className="col-md-6 mb-3">
-                <label className="form-label">Discount Percentage (%)</label>
+                <label htmlFor="admin-percentage" className="form-label">Discount Percentage (%)</label>
                 <input
+                  id="admin-percentage"
                   type="number"
                   step="0.01"
+                  min="0"
+                  max="100"
                   name="discount_percentage"
                   value={formData.discount_percentage}
                   onChange={handleChange}
@@ -301,10 +285,30 @@ const ProductForm = () => {
               </div>
             </div>
 
+            {/* Row for stock/size/emoji */}
+            <div className="row">
+              <div className="col-md-4 mb-3">
+                <label htmlFor="admin-stock" className="form-label">Stock</label>
+                <input id="admin-stock" type="number" name="stock" min="0" step="1"
+                  value={formData.stock} onChange={handleChange} className="form-control" required />
+              </div>
+              <div className="col-md-4 mb-3">
+                <label htmlFor="admin-size" className="form-label">Size (optional)</label>
+                <input id="admin-size" type="text" name="size" placeholder="S, M, L or XL"
+                  value={formData.size} onChange={handleChange} className="form-control" />
+              </div>
+              <div className="col-md-4 mb-3">
+                <label htmlFor="admin-emoji" className="form-label">Emoji (shown without an image)</label>
+                <input id="admin-emoji" type="text" name="emoji"
+                  value={formData.emoji} onChange={handleChange} className="form-control" />
+              </div>
+            </div>
+
             {/* Description */}
             <div className="mb-3">
-              <label className="form-label">Description</label>
+              <label htmlFor="admin-description" className="form-label">Description</label>
               <textarea
+                id="admin-description"
                 name="description"
                 value={formData.description}
                 onChange={handleChange}
@@ -315,21 +319,36 @@ const ProductForm = () => {
             </div>
 
             {/* Product Image */}
+            {product?.image_url && (
+              <div className="mb-3">
+                <p className="form-label">Current Image</p>
+                <ProductImage product={product} className="img-thumbnail" fallback="Failed to load" />
+              </div>
+            )}
             <div className="mb-3">
-              <label className="form-label">Product Image</label>
+              <label htmlFor="admin-image" className="form-label">{product ? "Update Product Image" : "Product Image"}</label>
               <input
+                id="admin-image"
                 type="file"
-                name="product_image"
-                onChange={handleFileChange}
+                onChange={(e) => setFile(e.target.files[0] || null)}
                 className="form-control"
                 accept="image/*"
                 ref={fileInputRef}
               />
             </div>
 
-            <div className="d-grid">
-              <button type="submit" className="btn btn-primary">
-                Save Product
+            <div className={product ? "d-grid gap-2 d-md-flex justify-content-md-end" : "d-grid"}>
+              {product && (
+                <button
+                  type="button"
+                  className="btn btn-secondary me-md-2"
+                  onClick={() => navigate("/admin/products")}
+                >
+                  Cancel
+                </button>
+              )}
+              <button type="submit" className="btn btn-primary" disabled={busy}>
+                {busy ? "Saving…" : product ? "Update Product" : "Save Product"}
               </button>
             </div>
           </form>
@@ -339,4 +358,21 @@ const ProductForm = () => {
   );
 };
 
-export default ProductForm;
+// Creates a product, or edits the one in the URL.
+export default function ProductForm() {
+  const { id } = useParams();
+  const { data, error, loading } = useApi(id ? `/admin/products/${encodeURIComponent(id)}` : null);
+
+  if (loading) {
+    return (
+      <div className="container mt-5 text-center">
+        <div className="spinner-border text-primary" role="status">
+          <span className="visually-hidden">Loading...</span>
+        </div>
+        <p className="mt-2 text-muted">Loading product details...</p>
+      </div>
+    );
+  }
+  if (error) return <p role="alert" className="alert alert-danger">{error.message}</p>;
+  return <ProductFields product={data} />;
+}

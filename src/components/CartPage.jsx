@@ -1,10 +1,15 @@
+import { useEffect } from "react";
 import { Trash2 } from "lucide-react";
 import { useNavigate, useLocation } from "react-router-dom";
+import { formatPaise } from "../api.js";
+import { maxQuantity } from "../cart.js";
+import ProductImage from "./ProductImage.jsx";
 
-const CartPage = ({ cart, updateCartQuantity, removeFromCart, lastCategory }) => {
-  const total = cart.reduce((sum, item) => sum + item.price * item.quantity, 0);
+const CartPage = ({ cart: { items: cart, notices, changeQuantity, remove, refresh, totalPaise } }) => {
   const navigate = useNavigate();
   const location = useLocation();
+
+  useEffect(() => { refresh(); }, [refresh]);
 
   // detect if we are under /lifestyle path
   const isLifestyle = location.pathname.startsWith("/lifestyle");
@@ -40,6 +45,12 @@ const CartPage = ({ cart, updateCartQuantity, removeFromCart, lastCategory }) =>
           </h1>
         </div>
 
+        {notices.length > 0 && (
+          <ul role="status" className="mb-6 p-4 rounded-xl bg-yellow-100 text-yellow-900">
+            {notices.map((notice) => <li key={notice}>{notice}</li>)}
+          </ul>
+        )}
+
         {cart.length === 0 ? (
           <div className={`shadow-md rounded-xl p-8 text-center ${isLifestyle ? "bg-gray-800" : "bg-white"}`}>
             <p className="text-lg">{isLifestyle ? "Your cart is empty 😔" : "Your cart is empty 😔"}</p>
@@ -55,15 +66,18 @@ const CartPage = ({ cart, updateCartQuantity, removeFromCart, lastCategory }) =>
             {cart.map((item) => (
               <div
                 key={item.id}
-                className={`p-6 rounded-xl shadow-md flex items-center justify-between hover:shadow-lg transition 
+                className={`p-6 rounded-xl shadow-md flex flex-wrap gap-4 items-center justify-between hover:shadow-lg transition 
                   ${isLifestyle ? "bg-gray-800" : "bg-white"}`}
               >
                 {/* Product Info */}
                 <div className="flex items-center gap-4">
-                  <div className="text-5xl">{item.emoji || "🛒"}</div>
+                  <div className="text-5xl">
+                    <ProductImage product={item} className="w-16 h-16 object-cover rounded-lg" />
+                  </div>
                   <div>
                     <h3 className="font-bold text-lg">{item.name}</h3>
-                    <p className="text-gray-400">₹{item.price} each</p>
+                    {item.size && <p className="text-sm">Size: {item.size}</p>}
+                    <p className="text-gray-400">{formatPaise(item.price_paise)} each</p>
                   </div>
                 </div>
 
@@ -71,21 +85,25 @@ const CartPage = ({ cart, updateCartQuantity, removeFromCart, lastCategory }) =>
                 <div className="flex items-center gap-4">
                   <div className={`flex items-center border rounded-md overflow-hidden ${isLifestyle ? "border-gray-600" : ""}`}>
                     <button
-                      onClick={() => updateCartQuantity(item.id, -1)}
+                      onClick={() => changeQuantity(item.id, -1)}
+                      aria-label={`Decrease quantity of ${item.name}`}
                       className={`px-3 py-1 ${isLifestyle ? "bg-gray-700 hover:bg-gray-600 text-white" : "bg-gray-100 hover:bg-gray-200"}`}
                     >
                       -
                     </button>
-                    <span className="px-4 font-semibold">{item.quantity}</span>
+                    <span data-testid="quantity" className="px-4 font-semibold">{item.quantity}</span>
                     <button
-                      onClick={() => updateCartQuantity(item.id, 1)}
+                      onClick={() => changeQuantity(item.id, 1)}
+                      disabled={item.quantity >= maxQuantity(item)}
+                      aria-label={`Increase quantity of ${item.name}`}
                       className={`px-3 py-1 ${isLifestyle ? "bg-gray-700 hover:bg-gray-600 text-white" : "bg-gray-100 hover:bg-gray-200"}`}
                     >
                       +
                     </button>
                   </div>
                   <button
-                    onClick={() => removeFromCart(item.id)}
+                    onClick={() => remove(item.id)}
+                    aria-label={`Remove ${item.name}`}
                     className="text-orange-500 hover:text-orange-600"
                   >
                     <Trash2 className="w-6 h-6" />
@@ -104,7 +122,7 @@ const CartPage = ({ cart, updateCartQuantity, removeFromCart, lastCategory }) =>
           <h2 className="text-xl font-bold mb-4">Order Summary</h2>
           <div className="flex justify-between mb-2">
             <span>Subtotal</span>
-            <span>₹{total.toFixed(2)}</span>
+            <span>{formatPaise(totalPaise)}</span>
           </div>
           <div className="flex justify-between mb-2">
             <span>Delivery Charges</span>
@@ -113,7 +131,7 @@ const CartPage = ({ cart, updateCartQuantity, removeFromCart, lastCategory }) =>
           <hr className="my-4" />
           <div className="flex justify-between text-lg font-semibold mb-6">
             <span>Total</span>
-            <span className="text-green-600">₹{total.toFixed(2)}</span>
+            <span className="text-green-600">{formatPaise(totalPaise)}</span>
           </div>
           <button
             onClick={handleCheckout}

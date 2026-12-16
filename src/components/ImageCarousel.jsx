@@ -76,10 +76,10 @@ const ImageCarousel = ({ images }) => {
 
     useEffect(() => {
         const interval = setInterval(() => {
-            nextSlide();
+            setCurrent((previous) => (previous + 1) % total);
         }, 2500);
         return () => clearInterval(interval);
-    }, [current]);
+    }, [current, total]);
 
     return (
         <div className="relative w-full h-55 max-w-[83%] mx-auto rounded-2xl overflow-hidden mb-8">

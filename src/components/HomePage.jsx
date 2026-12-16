@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { motion } from "framer-motion";
+import { motion as Motion } from "framer-motion";
 // import Categories from "./CategoriesPage";
 import hero1 from "../assets/img/hero.jpg";
 import hero2 from "../assets/img/hero2.jpg";
@@ -7,13 +7,22 @@ import hero3 from "../assets/img/hero3.jpg";
 // import { BarrelIcon } from "lucide-react";
 import { useNavigate } from "react-router-dom"; // ✅ import navigate hook
 
-const HomePage = ({ setCurrentPage, setCurrentCategory }) => {
+const heroImages = [hero1, hero2, hero3];
+const brandTexts = ["UPODHOUKON", "উপঢৌকন", "उपढौकन"];
+const texts = [
+    "Shop top-quality, sustainable products inspired by tradition 🌟",
+    "Join thousands of happy customers saving up to 70% daily! 💰",
+    "Experience premium shopping with lightning-fast delivery ⚡",
+    "Discover eco-friendly products that make a difference 🌍",
+  ];
+
+const HomePage = () => {
   const [bgPos, setBgPos] = useState(0);
   const [direction, setDirection] = useState(1);
-  const heroImages = [hero1, hero2, hero3];
+
   const [currentIndex, setCurrentIndex] = useState(0);
   // Brand name typing effect
-  const brandTexts = ["UPODHOUKON", "উপঢৌকন", "उपढौकन"];
+
   const [brand, setBrand] = useState("");
   const [brandIndex, setBrandIndex] = useState(0);
   const [brandCharIndex, setBrandCharIndex] = useState(0);
@@ -80,12 +89,7 @@ const HomePage = ({ setCurrentPage, setCurrentCategory }) => {
     display: "inline-block",
   };
   // Typing effect
-  const texts = [
-    "Shop top-quality, sustainable products inspired by tradition 🌟",
-    "Join thousands of happy customers saving up to 70% daily! 💰",
-    "Experience premium shopping with lightning-fast delivery ⚡",
-    "Discover eco-friendly products that make a difference 🌍",
-  ];
+
   const [subtitle, setSubtitle] = useState("");
   const [textIndex, setTextIndex] = useState(0);
   const [charIndex, setCharIndex] = useState(0);
@@ -139,7 +143,7 @@ const HomePage = ({ setCurrentPage, setCurrentCategory }) => {
   return (
     <div className="mx-auto !px-4 sm:px-6 lg:px-8 py-2 bg-gray-100">
       {/* Hero Section */}
-      <motion.div
+      <Motion.div
         className="relative rounded-xl shadow-xl overflow-hidden !h-[760px] sm:h-[600px] lg:h-[700px]"
         style={{
           backgroundImage: `url(${heroImages[currentIndex]})`,
@@ -185,20 +189,20 @@ const HomePage = ({ setCurrentPage, setCurrentCategory }) => {
 
           {/* Buttons */}
           <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 mb-8 w-full sm:w-auto">
-            <motion.button
+            <Motion.button
               whileTap={{ scale: 0.95 }}
               onClick={() => navigate("/categories")} // ✅ navigate to categories
               className="bg-white text-orange-700 px-6 sm:px-8 py-3 sm:py-4 rounded-full text-base sm:text-lg font-bold hover:bg-blue-50 transform hover:scale-105 transition-all duration-300 shadow-xl animate-[pulse-glow_2s_ease-in-out_infinite]"
             >
               🚀 Explore Now
-            </motion.button>
-            <motion.button
+            </Motion.button>
+            <Motion.button
               whileTap={{ scale: 0.95 }}
               onClick={() => alert("🎬 Demo video coming soon!")}
               className="bg-transparent border-2 border-white text-white px-6 sm:px-8 py-3 sm:py-4 rounded-full text-base sm:text-lg font-semibold hover:bg-white hover:text-blue-600 transform hover:scale-105 transition-all duration-300"
             >
               ▶️ Watch Demo
-            </motion.button>
+            </Motion.button>
           </div>
 
           {/* Counters */}
@@ -243,7 +247,7 @@ const HomePage = ({ setCurrentPage, setCurrentCategory }) => {
             </style>
           </div>
         </div>
-      </motion.div>
+      </Motion.div>
     </div>
   );
 };

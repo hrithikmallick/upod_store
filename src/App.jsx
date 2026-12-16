@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import {
   BrowserRouter as Router,
   Routes,
@@ -7,6 +7,7 @@ import {
   useLocation,
 } from "react-router-dom";
 import { Toaster } from "react-hot-toast";
+import { useCart } from "./cart.js";
 
 // Customer Components
 import Navigation from "./components/Navigation.jsx";
@@ -19,12 +20,13 @@ import CheckoutPage from "./components/CheckoutPage.jsx";
 import OrderConfirmationPage from "./components/OrderConfirmationPage.jsx";
 import LifestylePage from "./components/Lifestyle.jsx";
 
-// Admin Components
-import AdminPanel from "./components/admin/AdminPanel.jsx";
-import AdminProductForm from "./components/admin/ProductForm.jsx";
-import AdminProductList from "./components/admin/ProductList.jsx";
-import AdminUpdateProduct from "./components/admin/UpdateProduct.jsx";
-import AdminOrderList from "./components/admin/OrderList.jsx";
+// Admin Components (separate downloads, so shoppers never fetch them)
+const AdminPanel = lazy(() => import("./components/admin/AdminPanel.jsx"));
+const AdminProductForm = lazy(() => import("./components/admin/ProductForm.jsx"));
+const AdminProductList = lazy(() => import("./components/admin/ProductList.jsx"));
+const AdminOrderList = lazy(() => import("./components/admin/OrderList.jsx"));
+const ContactMessages = lazy(() => import("./components/admin/ContactMessages.jsx"));
+const CategoryManager = lazy(() => import("./components/admin/CategoryManager.jsx"));
 
 const BodyBackgroundHandler = () => {
   const location = useLocation();
@@ -51,63 +53,10 @@ const BodyBackgroundHandler = () => {
 };
 
 const App = () => {
-  const [currentProduct, setCurrentProduct] = useState(null);
-
-  // Cart state with persistence
-  const [cart, setCart] = useState(() => {
-    const savedCart = localStorage.getItem("cart");
-    return savedCart ? JSON.parse(savedCart) : [];
-  });
-
-  useEffect(() => {
-    localStorage.setItem("cart", JSON.stringify(cart));
-  }, [cart]);
-
-  const [lastCategory, setLastCategory] = useState(
-    localStorage.getItem("lastCategory") || ""
-  );
-
-  const cartCount = cart.reduce((sum, item) => sum + item.quantity, 0);
-
-  const addToCart = (product, quantity) => {
-    setCart((prevCart) => {
-      const existingItem = prevCart.find((item) => item.id === product.id);
-      if (existingItem) {
-        return prevCart.map((item) =>
-          item.id === product.id
-            ? { ...item, quantity: item.quantity + quantity }
-            : item
-        );
-      } else {
-        return [...prevCart, { ...product, quantity }];
-      }
-    });
-  };
-
-  const updateCartQuantity = (productId, change) => {
-    setCart((prevCart) =>
-      prevCart
-        .map((item) => {
-          if (item.id === productId) {
-            const newQuantity = item.quantity + change;
-            return newQuantity > 0 ? { ...item, quantity: newQuantity } : null;
-          }
-          return item;
-        })
-        .filter(Boolean)
-    );
-  };
-
-  const removeFromCart = (productId) => {
-    setCart((prevCart) => prevCart.filter((item) => item.id !== productId));
-  };
-
-  const clearCart = () => {
-    setCart([]);
-  };
+  const cart = useCart();
 
   return (
-    <Router>
+    <Router basename={import.meta.env.BASE_URL}>
       {/* ✅ This handles body background automatically */}
       <BodyBackgroundHandler />
 
@@ -116,72 +65,54 @@ const App = () => {
       <Routes>
         <Route
           path="/"
-          element={<HomePage setCurrentCategory={setLastCategory} />}
+          element={<HomePage />}
         />
         <Route
           element={
             <>
-              <Navigation cartCount={cartCount} />
+              <Navigation cartCount={cart.count} />
               <Outlet />
             </>
           }
         >
           <Route
             path="/categories"
-            element={<CategoriesPage setCurrentCategory={setLastCategory} />}
+            element={<CategoriesPage />}
           />
           <Route
             path="/lifestyle"
-            element={<LifestylePage setCurrentCategory={setLastCategory} />}
+            element={<LifestylePage />}
           />
           <Route
             path="/:prefix/products/:category"
-            element={
-              <ProductsPage
-                setCurrentProduct={setCurrentProduct}
-                setCurrentCategory={(cat) => {
-                  setLastCategory(cat);
-                  localStorage.setItem("lastCategory", cat);
-                }}
-              />
-            }
+            element={<ProductsPage />}
           />
           <Route
             path="/:prefix/products/:category/:productId"
-            element={
-              <ProductDetailsPage
-                currentProduct={currentProduct}
-                addToCart={addToCart}
-              />
-            }
+            element={<ProductDetailsPage addToCart={cart.add} />}
           />
           <Route
             path="/:prefix/cart"
-            element={
-              <CartPage
-                cart={cart}
-                updateCartQuantity={updateCartQuantity}
-                removeFromCart={removeFromCart}
-                lastCategory={lastCategory}
-              />
-            }
+            element={<CartPage cart={cart} />}
           />
           <Route path="/:prefix/checkout" element={<CheckoutPage cart={cart} />} />
           <Route
             path="/:prefix/order-confirmation"
-            element={<OrderConfirmationPage clearCart={clearCart} />}
+            element={<OrderConfirmationPage />}
           />
-          <Route path="*" element={null} />
+          <Route path="*" element={<p className="p-8 text-center">Page not found</p>} />
         </Route>
 
-        <Route path="/admin" element={<AdminPanel />}>
+        <Route path="/admin" element={<Suspense fallback={<p className="p-8 text-center">Loading…</p>}><AdminPanel /></Suspense>}>
           <Route path="products" element={<AdminProductList />} />
-          <Route path="products/create" element={<AdminProductForm />} />
+          <Route path="products/create" element={<AdminProductForm key="create" />} />
           <Route
             path="products/update/:id"
-            element={<AdminUpdateProduct />}
+            element={<AdminProductForm />}
           />
           <Route path="orders" element={<AdminOrderList />} />
+          <Route path="categories" element={<CategoryManager />} />
+          <Route path="messages" element={<ContactMessages />} />
         </Route>
       </Routes>
     </Router>

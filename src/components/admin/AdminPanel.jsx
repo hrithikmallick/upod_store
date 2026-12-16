@@ -1,53 +1,23 @@
-import React, { useState, useEffect } from 'react';
+import { useState, useEffect } from 'react';
 
-// Note: In a real React Router environment, you would import these:
+import { api } from "../../api.js";
 import { Outlet, Link } from "react-router-dom";
 
-const AdminLogin = ({ onLoginSuccess }) => {
-  const [phone, setPhone] = useState('');
-  const [password, setPassword] = useState('');
+const AdminLogin = ({ notice, onLoginSuccess }) => {
+  const [key, setKey] = useState('');
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState('');
+  const [error, setError] = useState(notice);
 
-  const handleLogin = async () => {
-    if (!phone || !password) {
-      setError('Please fill in all fields');
-      return;
-    }
-
+  const handleLogin = async (event) => {
+    event.preventDefault();
     setLoading(true);
     setError('');
-
     try {
-      const response = await fetch('http://localhost/upod/api/adminlogin.php', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({ phone, password })
-      });
-
-      const data = await response.json();
-
-      if (data.status === 'success') {
-        // Store admin session in localStorage
-        const adminData = { phone, loginTime: Date.now() };
-        localStorage.setItem('adminSession', JSON.stringify(adminData));
-        onLoginSuccess(adminData);
-      } else {
-        setError(data.message || 'Login failed');
-      }
-    } catch (err) {
-      setError('Network error. Please try again.');
-      console.error('Login error:', err);
-    } finally {
+      await api('/admin/session', { method: 'POST', body: { key } });
+      onLoginSuccess();
+    } catch (failure) {
+      setError(failure.status === 401 ? 'That access key is not correct.' : failure.message);
       setLoading(false);
-    }
-  };
-
-  const handleKeyPress = (e) => {
-    if (e.key === 'Enter') {
-      handleLogin();
     }
   };
 
@@ -77,52 +47,24 @@ const AdminLogin = ({ onLoginSuccess }) => {
           Admin Login
         </h2>
         
-        <div>
+        <form onSubmit={handleLogin}>
           <div style={{ marginBottom: '20px' }}>
-            <label style={{ 
+            <label htmlFor="admin-key" style={{ 
               display: 'block', 
               marginBottom: '8px',
               fontWeight: '500',
               color: '#555'
             }}>
-              Phone:
-            </label>
-            <input
-              type="text"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder="Enter your phone number"
-              style={{
-                width: '100%',
-                padding: '12px',
-                border: '1px solid #ddd',
-                borderRadius: '6px',
-                fontSize: '16px',
-                outline: 'none',
-                transition: 'border-color 0.3s',
-                boxSizing: 'border-box'
-              }}
-              onFocus={(e) => e.target.style.borderColor = '#007bff'}
-              onBlur={(e) => e.target.style.borderColor = '#ddd'}
-            />
-          </div>
-          
-          <div style={{ marginBottom: '20px' }}>
-            <label style={{ 
-              display: 'block', 
-              marginBottom: '8px',
-              fontWeight: '500',
-              color: '#555'
-            }}>
-              Password:
+              Access key:
             </label>
             <input
               type="password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              onKeyPress={handleKeyPress}
-              placeholder="Enter your password"
+              id="admin-key"
+              autoComplete="current-password"
+              value={key}
+              onChange={(e) => setKey(e.target.value)}
+              placeholder="Enter your access key"
+              required
               style={{
                 width: '100%',
                 padding: '12px',
@@ -139,7 +81,7 @@ const AdminLogin = ({ onLoginSuccess }) => {
           </div>
           
           {error && (
-            <div style={{ 
+            <div role="alert" style={{ 
               color: '#dc3545', 
               marginBottom: '20px',
               textAlign: 'center',
@@ -154,41 +96,41 @@ const AdminLogin = ({ onLoginSuccess }) => {
           )}
           
           <button
-            onClick={handleLogin}
-            disabled={loading || !phone || !password}
+            type="submit"
+            disabled={loading || !key}
             style={{
               width: '100%',
               padding: '14px',
-              backgroundColor: loading || !phone || !password ? '#ccc' : '#007bff',
+              backgroundColor: loading || !key ? '#ccc' : '#007bff',
               color: 'white',
               border: 'none',
               borderRadius: '6px',
               fontSize: '16px',
               fontWeight: '500',
-              cursor: loading || !phone || !password ? 'not-allowed' : 'pointer',
+              cursor: loading || !key ? 'not-allowed' : 'pointer',
               transition: 'background-color 0.3s',
               outline: 'none'
             }}
             onMouseOver={(e) => {
-              if (!loading && phone && password) {
+              if (!loading && key) {
                 e.target.style.backgroundColor = '#0056b3';
               }
             }}
             onMouseOut={(e) => {
-              if (!loading && phone && password) {
+              if (!loading && key) {
                 e.target.style.backgroundColor = '#007bff';
               }
             }}
           >
             {loading ? 'Logging in...' : 'Login'}
           </button>
-        </div>
+        </form>
       </div>
     </div>
   );
 };
 
-const AdminPanel = ({ adminData, onLogout }) => {
+const AdminPanel = ({ onLogout }) => {
   return (
     <div style={{ padding: "20px", fontFamily: 'Arial, sans-serif' }}>
       <div style={{ 
@@ -208,7 +150,7 @@ const AdminPanel = ({ adminData, onLogout }) => {
             color: '#666',
             fontSize: '14px'
           }}>
-            Welcome, <strong>{adminData.phone}</strong>
+            Welcome, <strong>Admin</strong>
           </span>
           <button 
             onClick={onLogout}
@@ -231,7 +173,7 @@ const AdminPanel = ({ adminData, onLogout }) => {
         </div>
       </div>
       
-      <nav style={{ marginBottom: '20px' }}>
+      <nav style={{ display: 'flex', flexWrap: 'wrap', gap: '15px', marginBottom: '20px' }}>
         <Link 
           to="/admin/products" 
           style={{ 
@@ -259,6 +201,8 @@ const AdminPanel = ({ adminData, onLogout }) => {
         >
           Go to Order List
         </Link>
+        <Link to="/admin/categories">Categories</Link>
+        <Link to="/admin/messages">Contact messages</Link>
       </nav>
       
       <hr style={{ 
@@ -282,61 +226,36 @@ const AdminPanel = ({ adminData, onLogout }) => {
 };
 
 const AdminApp = () => {
-  const [isLoggedIn, setIsLoggedIn] = useState(false);
-  const [adminData, setAdminData] = useState(null);
-  const [loading, setLoading] = useState(true);
+  const [session, setSession] = useState('checking'); // checking | in | out | expired
+  const [notice, setNotice] = useState('');
 
   useEffect(() => {
-    // Check localStorage for existing admin session
-    const checkAdminSession = () => {
-      try {
-        const storedSession = localStorage.getItem('adminSession');
-        
-        if (storedSession) {
-          const sessionData = JSON.parse(storedSession);
-          
-          // Optional: Check if session is not too old (e.g., 24 hours)
-          // You can remove this check if you want permanent sessions
-          const sessionAge = Date.now() - sessionData.loginTime;
-          const maxAge = 24 * 60 * 60 * 1000; // 24 hours in milliseconds
-          
-          if (sessionAge < maxAge) {
-            console.log('Valid admin session found, auto-login...');
-            setAdminData(sessionData);
-            setIsLoggedIn(true);
-          } else {
-            console.log('Admin session expired, removing...');
-            localStorage.removeItem('adminSession');
-          }
-        } else {
-          console.log('No admin session found');
-        }
-      } catch (error) {
-        console.error('Error checking admin session:', error);
-        localStorage.removeItem('adminSession');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    checkAdminSession();
+    // api.js reports every 401 from an admin endpoint, including a session that expires mid-use
+    const signedOut = () => setSession((previous) => ['in', 'expired'].includes(previous) ? 'expired' : 'out');
+    localStorage.removeItem('adminSession'); // left behind by older versions
+    window.addEventListener('upod:signed-out', signedOut);
+    api('/admin/session').then(
+      () => setSession('in'),
+      (error) => {
+        if (error.status !== 401) setNotice(error.message);
+        setSession('out');
+      },
+    );
+    return () => window.removeEventListener('upod:signed-out', signedOut);
   }, []);
 
-  const handleLoginSuccess = (data) => {
-    console.log('Admin login successful:', data);
-    setAdminData(data);
-    setIsLoggedIn(true);
-  };
-
-  const handleLogout = () => {
-    console.log('Admin logout');
-    localStorage.removeItem('adminSession');
-    setAdminData(null);
-    setIsLoggedIn(false);
+  const handleLogout = async () => {
+    try {
+      await api('/admin/session', { method: 'DELETE' });
+      setNotice('');
+      setSession('out');
+    } catch (error) {
+      setNotice(error.message);
+    }
   };
 
   // Loading state
-  if (loading) {
+  if (session === 'checking') {
     return (
       <div style={{ 
         display: 'flex', 
@@ -374,10 +293,19 @@ const AdminApp = () => {
         }
       `}</style>
       
-      {isLoggedIn ? (
-        <AdminPanel adminData={adminData} onLogout={handleLogout} />
+      {session === 'in' ? (
+        <>
+          {notice && <p role="alert">{notice}</p>}
+          <AdminPanel onLogout={handleLogout} />
+        </>
       ) : (
-        <AdminLogin onLoginSuccess={handleLoginSuccess} />
+        <AdminLogin
+          notice={session === 'expired' ? 'Your session has ended. Please sign in again.' : notice}
+          onLoginSuccess={() => {
+            setNotice('');
+            setSession('in');
+          }}
+        />
       )}
     </div>
   );

@@ -1,14 +1,14 @@
 import { useState, useEffect } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import ImageCarousel from "./ImageCarousel";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 
 // Import images
 import lifestyle1 from "../assets/img/lifestyle1.webp";
 import lifestyle2 from "../assets/img/life2.jpg";
 import lifestyle3 from "../assets/img/lifestyle1.webp";
 
-const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
+const Lifestyle = () => {
   const navigate = useNavigate();
   const lifestyleImages = [lifestyle1, lifestyle2, lifestyle3];
 
@@ -80,7 +80,7 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
       {/* Bubble Animation Overlay */}
       <AnimatePresence>
         {showBubbles && (
-          <motion.div
+          <Motion.div
             key="bubbles"
             className="fixed inset-0 bg-gradient-to-r from-gray-800 to-black z-50 flex items-center justify-center text-white text-3xl font-bold overflow-hidden"
             initial={{ opacity: 1 }}
@@ -88,7 +88,7 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
             transition={{ duration: 0.8 }}
           >
             {bubbles.map((bubble) => (
-              <motion.div
+              <Motion.div
                 key={bubble.id}
                 initial={{ y: "100vh", opacity: 0 }}
                 animate={{ y: "-20vh", opacity: 1 }}
@@ -106,15 +106,15 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
               />
             ))}
 
-            <motion.div
+            <Motion.div
               initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 1 }}
               className="absolute text-white drop-shadow-lg"
             >
               UPODHOUKON
-            </motion.div>
-          </motion.div>
+            </Motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -124,14 +124,14 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
           {/* Header */}
           <div className="py-5 mb-2 mt-2">
             <div className="max-w-7xl mx-auto px-4 text-center">
-              <motion.h1
+              <Motion.h1
                 initial={{ opacity: 0, y: -30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6 }}
                 className="text-4xl font-extrabold font-serif mb-4 text-white drop-shadow-sm"
               >
                 👗 Lifestyle Fashion
-              </motion.h1>
+              </Motion.h1>
               <p className="text-sm text-gray-300 opacity-80 mb-6">
                 Discover trendy outfits & fashion essentials
               </p>
@@ -141,6 +141,7 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
 
           {/* Hero Carousel */}
           <ImageCarousel images={lifestyleImages} />
+          <Link className="block py-4 text-center font-semibold underline" to="/lifestyle/products/all">View all products</Link>
 
           {/* Categories */}
           <div className="max-w-7xl mx-auto px-4 pb-12">
@@ -155,7 +156,7 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
 
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
               {categories.map((category, index) => (
-                <motion.div
+                <Motion.div
                   key={category.id}
                   initial={{ opacity: 0, y: 40 }}
                   animate={{ opacity: 1, y: 0 }}
@@ -184,7 +185,7 @@ const Lifestyle = ({ setCurrentPage, setCurrentCategory }) => {
                   <div className="absolute bottom-4 left-6 right-6 bg-gray-800 text-white py-2 rounded-lg text-center font-semibold opacity-0 group-hover:opacity-100 transform translate-y-4 group-hover:translate-y-0 transition-all">
                     Explore Now →
                   </div>
-                </motion.div>
+                </Motion.div>
               ))}
             </div>
 

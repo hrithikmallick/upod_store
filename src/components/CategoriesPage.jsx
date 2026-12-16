@@ -1,12 +1,26 @@
 import { useState, useEffect, useMemo } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { useApi } from "../hooks.js";
+import { motion as Motion, AnimatePresence } from "framer-motion";
 import ImageCarousel from "./ImageCarousel";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import hero1 from '../assets/img/hero.jpg';
 import hero2 from '../assets/img/hero2.jpg';
 import hero3 from '../assets/img/hero3.jpg';
 
-const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
+// How each category looks. Names, counts and everything else come from the API.
+const PRESENTATION = {
+  "home-garden": { emoji: "🏡", color: "from-orange-500 to-yellow-500", popular: "Bamboo Planters", description: "Sustainable home and garden essentials" },
+  "personal-care": { emoji: "🧴", color: "from-yellow-500 to-orange-500", popular: "Organic Skincare", description: "Natural beauty and wellness products" },
+  kitchen: { emoji: "🍽️", color: "from-yellow-500 to-orange-500", popular: "Steel Straws", description: "Eco-friendly kitchen and dining items" },
+  clothing: { emoji: "👕", color: "from-orange-500 to-yellow-500", popular: "Organic Cotton", description: "Sustainable fashion and accessories" },
+  tshirts: { emoji: "👕", color: "from-orange-500 to-yellow-500", popular: "Oversized Tees", description: "Trendy and comfy cotton tees" },
+  shirts: { emoji: "👔", color: "from-yellow-500 to-orange-500", popular: "Linen Shirts", description: "Formal & casual shirts for all occasions" },
+  jeans: { emoji: "👖", color: "from-yellow-500 to-orange-500", popular: "Slim Fit Jeans", description: "Durable and stylish denim wear" },
+  footwear: { emoji: "👟", color: "from-orange-500 to-yellow-500", popular: "White Sneakers", description: "Trendy sneakers, sandals & more" },
+};
+const DEFAULT_PRESENTATION = { emoji: "🛍️", color: "from-orange-500 to-yellow-500" };
+
+const CategoriesPage = () => {
   const navigate = useNavigate();
   const heroimg = [hero1, hero2, hero3];
 
@@ -28,47 +42,14 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
     }));
   }, []);
 
-  const categories = [
-    {
-      id: "home-garden",
-      name: "Home & Garden",
-      emoji: "🏡",
-      description: "Sustainable home and garden essentials",
-      color: "from-orange-500 to-yellow-500",
-      products: "250+ Products",
-      popular: "Bamboo Planters",
-    },
-    {
-      id: "personal-care",
-      name: "Personal Care",
-      emoji: "🧴",
-      description: "Natural beauty and wellness products",
-      color: "from-yellow-500 to-orange-500",
-      products: "180+ Products",
-      popular: "Organic Skincare",
-    },
-    {
-      id: "kitchen",
-      name: "Kitchen",
-      emoji: "🍽️",
-      description: "Eco-friendly kitchen and dining items",
-      color: "from-yellow-500 to-orange-500",
-      products: "320+ Products",
-      popular: "Steel Straws",
-    },
-    {
-      id: "clothing",
-      name: "Clothing",
-      emoji: "👕",
-      description: "Sustainable fashion and accessories",
-      color: "from-orange-500 to-yellow-500",
-      products: "150+ Products",
-      popular: "Organic Cotton",
-    },
-  ];
+  const { data, error, loading, reload } = useApi("/categories");
+  const categories = (data ?? []).map((category) => {
+    const look = PRESENTATION[category.slug] ?? DEFAULT_PRESENTATION;
+    return { ...category, ...look, description: category.description || look.description };
+  });
 
-  const handleCategoryClick = (categoryId) => {
-    navigate(`/categories/products/${categoryId}`);
+  const handleCategoryClick = (slug) => {
+    navigate(`/categories/products/${slug}`);
   };
 
   const showTrendingProducts = () => {
@@ -81,7 +62,7 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
       {/* 🌟 Bubble Animation Overlay */}
       <AnimatePresence>
         {showBubbles && (
-          <motion.div
+          <Motion.div
             key="bubbles"
             className="fixed inset-0 bg-gradient-to-r from-orange-500 to-yellow-500 z-50 flex items-center justify-center text-white text-3xl font-bold overflow-hidden"
             initial={{ opacity: 1 }}
@@ -89,7 +70,7 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
             transition={{ duration: 0.8 }}
           >
             {bubbles.map((bubble) => (
-              <motion.div
+              <Motion.div
                 key={bubble.id}
                 initial={{ y: "100vh", opacity: 0 }}
                 animate={{ y: "-20vh", opacity: 1 }}
@@ -108,15 +89,15 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
             ))}
 
             {/* Center Text */}
-            <motion.div
+            <Motion.div
               initial={{ scale: 0.5, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
               transition={{ duration: 1 }}
               className="absolute text-white drop-shadow-lg"
             >
               UPODHOUKON
-            </motion.div>
-          </motion.div>
+            </Motion.div>
+          </Motion.div>
         )}
       </AnimatePresence>
 
@@ -126,14 +107,14 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
           {/* Header */}
           <div className="py-5 mb-2 mt-2">
             <div className="max-w-7xl mx-auto px-4 text-center">
-              <motion.h1
+              <Motion.h1
                 initial={{ opacity: 0, y: -30 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.6 }}
                 className="text-4xl font-extrabold font-serif mb-4 text-amber-700 drop-shadow-sm"
               >
                 🛍️ Categories
-              </motion.h1>
+              </Motion.h1>
               <p className="text-sm text-gray-600 opacity-80 mb-6">
                 Discover sustainable products that make a difference
               </p>
@@ -142,6 +123,7 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
           </div>
 
           <ImageCarousel images={heroimg} />
+          <Link className="block py-4 text-center font-semibold underline" to="/categories/products/all">View all products</Link>
 
           {/* Categories Grid */}
           <div className="max-w-7xl mx-auto px-4 pb-12">
@@ -154,15 +136,29 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
               </p>
             </div>
 
+            {loading && <p role="status" className="text-center">Loading categories…</p>}
+            {error && (
+              <div role="alert" className="text-center">
+                <p className="mb-3">{error.message}</p>
+                <button onClick={reload} className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded-lg font-semibold">
+                  Try again
+                </button>
+              </div>
+            )}
+            {data?.length === 0 && <p className="text-center">No categories yet. Please check back soon.</p>}
+
             <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
               {categories.map((category, index) => (
-                <motion.div
+                <Motion.div
                   key={category.id}
                   initial={{ opacity: 0, y: 40 }}
                   animate={{ opacity: 1, y: 0 }}
                   transition={{ delay: index * 0.1 }}
                   whileHover={{ scale: 1.05 }}
-                  onClick={() => handleCategoryClick(category.id)}
+                  onClick={() => handleCategoryClick(category.slug)}
+                  role="link"
+                  tabIndex={0}
+                  onKeyDown={(event) => event.key === "Enter" && handleCategoryClick(category.slug)}
                   className="bg-white p-6 rounded-2xl shadow-lg cursor-pointer group relative"
                 >
                   <div className="text-center mb-4">
@@ -172,7 +168,7 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
                     <div
                       className={`inline-block bg-gradient-to-r ${category.color} text-white px-3 py-1 rounded-full text-xs font-semibold mb-2`}
                     >
-                      {category.products}
+                      {category.product_count} {category.product_count === 1 ? "Product" : "Products"}
                     </div>
                   </div>
                   <h3 className="text-xl font-bold text-center text-gray-800 mb-2 group-hover:text-orange-600">
@@ -181,13 +177,15 @@ const CategoriesPage = ({ setCurrentPage, setCurrentCategory }) => {
                   <p className="text-gray-600 text-center text-sm mb-4">
                     {category.description}
                   </p>
-                  <div className="text-center text-xs text-gray-500">
-                    Popular: {category.popular}
-                  </div>
+                  {category.popular && (
+                    <div className="text-center text-xs text-gray-500">
+                      Popular: {category.popular}
+                    </div>
+                  )}
                   <div className="absolute bottom-4 left-6 right-6 bg-orange-600 text-white py-2 rounded-lg text-center font-semibold opacity-0 group-hover:opacity-100 transform translate-y-4 group-hover:translate-y-0 transition-all">
                     Explore Now →
                   </div>
-                </motion.div>
+                </Motion.div>
               ))}
             </div>
 

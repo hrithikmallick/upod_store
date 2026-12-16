@@ -1,56 +1,37 @@
-import { Outlet, Link } from "react-router-dom";
-import React, { useEffect, useState } from "react";
+import { useState } from "react";
 import Swal from "sweetalert2";
 
-const API_BASE = "http://localhost/upod/api";
+import { api, escapeHtml, formatPaise } from "../../api.js";
+import { useApi } from "../../hooks.js";
+import Pager from "./Pager.jsx";
+
+const STATUSES = ["PLACED", "CONFIRMED", "PROCESSING", "SHIPPED", "DELIVERED", "CANCELLED"];
+const showError = (error) => Swal.fire("Error", escapeHtml([error.message, ...(error.fields ?? []).map((field) => field.message)].join(" ")), "error");
 
 export default function OrderList() {
-  const [orders, setOrders] = useState([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [filter, setFilter] = useState({ status: "", page: 1 });
+  const { data, meta, error, loading: isLoading, reload: fetchOrders } = useApi(
+    `/admin/orders?page=${filter.page}&page_size=20${filter.status && `&status=${filter.status}`}`
+  );
+  const orders = data ?? [];
+  const onThisPage = (status) => orders.filter((order) => order.status === status);
 
-  // Fetch orders
-  const fetchOrders = async () => {
-    try {
-      setIsLoading(true);
-      const response = await fetch(`${API_BASE}/order.php`);
-      const data = await response.json();
-      console.log("API Response:", data); // Debug API response
-      if (data.status === "success") {
-        setOrders(data.data || []);
-      } else {
-        Swal.fire("Error", data.message || "Failed to load orders", "error");
-      }
-    } catch (error) {
-      console.error("Fetch Orders Error:", error);
-      Swal.fire("Error", "Something went wrong while fetching orders", "error");
-    } finally {
-      setIsLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    fetchOrders();
-  }, []);
-
-  // Calculate total amount for an order
-  const calculateOrderTotal = (items) => {
-    return items.reduce((total, item) => total + parseFloat(item.total_price), 0).toFixed(2);
-  };
+  // The list can be stale, so open each order fresh
+  const withOrder = (id, show) => api(`/admin/orders/${id}`).then(({ data: order }) => show(order)).catch(showError);
 
   // Get status badge class
   const getStatusBadgeClass = (status) => {
-    switch (status?.toLowerCase()) {
-      case 'pending':
+    switch (status) {
+      case 'PLACED':
         return 'badge bg-warning text-dark';
-      case 'confirmed':
-        return 'badge bg-info';
-      case 'processing':
+      case 'CONFIRMED':
+      case 'PROCESSING':
         return 'badge bg-primary';
-      case 'shipped':
+      case 'SHIPPED':
         return 'badge bg-secondary';
-      case 'delivered':
+      case 'DELIVERED':
         return 'badge bg-success';
-      case 'cancelled':
+      case 'CANCELLED':
         return 'badge bg-danger';
       default:
         return 'badge bg-light text-dark';
@@ -60,32 +41,37 @@ export default function OrderList() {
   // Update order status
   const handleUpdateStatus = async (order) => {
     const { value: formValues } = await Swal.fire({
-      title: `Update Order Status - ${order.order_code}`,
+      titleText: `Update Order Status - ${order.order_code}`,
       html: `
         <div class="container-fluid">
           <div class="row mb-3">
             <div class="col-12">
               <label for="status" class="form-label fw-bold">Status:</label>
-              <select id="status" class="form-select" value="${order.status}">
-                <option value="pending" ${order.status === 'pending' ? 'selected' : ''}>Pending</option>
-                <option value="confirmed" ${order.status === 'confirmed' ? 'selected' : ''}>Confirmed</option>
-                <option value="processing" ${order.status === 'processing' ? 'selected' : ''}>Processing</option>
-                <option value="shipped" ${order.status === 'shipped' ? 'selected' : ''}>Shipped</option>
-                <option value="delivered" ${order.status === 'delivered' ? 'selected' : ''}>Delivered</option>
-                <option value="cancelled" ${order.status === 'cancelled' ? 'selected' : ''}>Cancelled</option>
+              <select id="status" class="form-select">
+                ${[order.status, ...order.next_statuses].map((status) =>
+                  `<option value="${escapeHtml(status)}">${escapeHtml(status)}</option>`).join('')}
+              </select>
+            </div>
+          </div>
+          <div class="row mb-3">
+            <div class="col-12">
+              <label for="payment_status" class="form-label fw-bold">Payment Status:</label>
+              <select id="payment_status" class="form-select">
+                ${["PENDING", "PAID"].map((status) =>
+                  `<option value="${status}"${status === order.payment_status ? " selected" : ""}>${status}</option>`).join('')}
               </select>
             </div>
           </div>
           <div class="row mb-3">
             <div class="col-12">
               <label for="status_remarks" class="form-label fw-bold">Status Remarks:</label>
-              <textarea id="status_remarks" class="form-control" rows="3" placeholder="Enter status remarks...">${order.status_remarks || ''}</textarea>
+              <textarea id="status_remarks" class="form-control" rows="3" placeholder="Enter status remarks...">${escapeHtml(order.status_remarks || '')}</textarea>
             </div>
           </div>
           <div class="row mb-3">
             <div class="col-12">
               <label for="remarks" class="form-label fw-bold">General Remarks:</label>
-              <textarea id="remarks" class="form-control" rows="3" placeholder="Enter general remarks...">${order.remarks || ''}</textarea>
+              <textarea id="remarks" class="form-control" rows="3" placeholder="Enter general remarks...">${escapeHtml(order.remarks || '')}</textarea>
             </div>
           </div>
         </div>
@@ -95,70 +81,46 @@ export default function OrderList() {
       cancelButtonText: 'Cancel',
       width: '600px',
       preConfirm: () => {
-        const status = document.getElementById('status').value;
-        const status_remarks = document.getElementById('status_remarks').value;
-        const remarks = document.getElementById('remarks').value;
-        
-        if (!status) {
-          Swal.showValidationMessage('Please select a status');
+        const changes = Object.fromEntries(["status", "payment_status", "status_remarks", "remarks"]
+          .map((name) => [name, document.getElementById(name).value.trim()])
+          .filter(([name, value]) => value !== (order[name] ?? "")));
+        if (!Object.keys(changes).length) {
+          Swal.showValidationMessage('Nothing has been changed');
           return false;
         }
-        
-        return {
-          order_id: order.order_id,
-          order_code: order.order_code,
-          status: status,
-          status_remarks: status_remarks.trim(),
-          remarks: remarks.trim()
-        };
+        return changes;
       }
     });
 
     if (formValues) {
       try {
-        const response = await fetch(`${API_BASE}/order.php`, {
-          method: 'PUT',
-          headers: {
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(formValues)
-        });
-        
-        const data = await response.json();
-        
-        if (data.status === "success") {
-          Swal.fire("Success", "Order status updated successfully", "success");
-          fetchOrders(); // Refresh the orders list
-        } else {
-          Swal.fire("Error", data.message || "Failed to update order status", "error");
-        }
-      } catch (error) {
-        console.error("Update Status Error:", error);
-        Swal.fire("Error", "Something went wrong while updating status", "error");
+        await api(`/admin/orders/${order.id}/status`, { method: 'PATCH', body: formValues });
+        Swal.fire("Success", "Order updated successfully", "success");
+      } catch (failure) {
+        showError(failure);
       }
+      fetchOrders();
     }
   };
 
   // View order details
   const handleViewOrder = (order) => {
-    console.log("Viewing Order:", order); // Debug order object
     
     const itemsHtml = order.items.map(item => `
       <tr>
-        <td>${item.product_code}</td>
-        <td>${item.product_name}</td>
-        <td>${item.category_name}</td>
-        <td>${item.subcategory_name}</td>
-        <td class="text-center">${item.quantity}</td>
-        <td class="text-end">₹${parseFloat(item.price).toFixed(2)}</td>
-        <td class="text-end fw-bold">₹${parseFloat(item.total_price).toFixed(2)}</td>
+        <td>${escapeHtml(item.product_code)}</td>
+        <td>${escapeHtml(item.name)}</td>
+        <td>${escapeHtml(item.size || "—")}</td>
+        <td class="text-center">${escapeHtml(item.quantity)}</td>
+        <td class="text-end">${formatPaise(item.unit_price_paise)}</td>
+        <td class="text-end fw-bold">${formatPaise(item.line_total_paise)}</td>
       </tr>
     `).join('');
 
-    const totalAmount = calculateOrderTotal(order.items);
+    const totalAmount = formatPaise(order.total_paise);
 
     Swal.fire({
-      title: `Order Details - ${order.order_code}`,
+      titleText: `Order Details - ${order.order_code}`,
       html: `
         <div class="container-fluid text-start">
           <!-- Customer Information -->
@@ -169,15 +131,14 @@ export default function OrderList() {
             <div class="card-body">
               <div class="row">
                 <div class="col-md-6">
-                  <p class="mb-1"><strong>Name:</strong> ${order.name}</p>
-                  <p class="mb-1"><strong>Customer Code:</strong> ${order.customer_code}</p>
-                  <p class="mb-1"><strong>Email:</strong> ${order.email}</p>
-                  <p class="mb-0"><strong>Phone:</strong> ${order.phone}</p>
+                  <p class="mb-1"><strong>Name:</strong> ${escapeHtml(order.customer.name)}</p>
+                  <p class="mb-1"><strong>Email:</strong> ${escapeHtml(order.customer.email)}</p>
+                  <p class="mb-0"><strong>Phone:</strong> ${escapeHtml(order.customer.phone)}</p>
                 </div>
                 <div class="col-md-6">
-                  <p class="mb-1"><strong>City:</strong> ${order.city}</p>
-                  <p class="mb-1"><strong>District:</strong> ${order.district}</p>
-                  <p class="mb-0"><strong>Pincode:</strong> ${order.pincode}</p>
+                  <p class="mb-1"><strong>City:</strong> ${escapeHtml(order.customer.city)}</p>
+                  <p class="mb-1"><strong>District:</strong> ${escapeHtml(order.customer.district)}</p>
+                  <p class="mb-0"><strong>Pincode:</strong> ${escapeHtml(order.customer.pincode)}</p>
                 </div>
               </div>
             </div>
@@ -189,9 +150,9 @@ export default function OrderList() {
               <h6 class="mb-0"><i class="fas fa-map-marker-alt me-2"></i>Delivery Address</h6>
             </div>
             <div class="card-body">
-              <p class="mb-1">${order.address_line_1}</p>
-              ${order.address_line_2 ? `<p class="mb-1">${order.address_line_2}</p>` : ''}
-              ${order.landmark ? `<p class="mb-0"><strong>Landmark:</strong> ${order.landmark}</p>` : ''}
+              <p class="mb-1">${escapeHtml(order.customer.address_line_1)}</p>
+              ${order.customer.address_line_2 ? `<p class="mb-1">${escapeHtml(order.customer.address_line_2)}</p>` : ''}
+              ${order.customer.landmark ? `<p class="mb-0"><strong>Landmark:</strong> ${escapeHtml(order.customer.landmark)}</p>` : ''}
             </div>
           </div>
 
@@ -203,16 +164,17 @@ export default function OrderList() {
             <div class="card-body">
               <div class="row">
                 <div class="col-md-6">
-                  <p class="mb-1"><strong>Order Date:</strong> ${new Date(order.order_date).toLocaleString()}</p>
-                  <p class="mb-0"><strong>Status:</strong> <span class="${getStatusBadgeClass(order.status)}">${order.status?.toUpperCase()}</span></p>
+                  <p class="mb-1"><strong>Order Date:</strong> ${new Date(order.created_at).toLocaleString()}</p>
+                  <p class="mb-0"><strong>Status:</strong> <span class="${getStatusBadgeClass(order.status)}">${escapeHtml(order.status)}</span></p>
                 </div>
                 <div class="col-md-6">
-                  <p class="mb-1"><strong>Total Amount:</strong> <span class="fw-bold text-success">₹${totalAmount}</span></p>
-                  <p class="mb-0"><strong>Total Items:</strong> ${order.items.length}</p>
+                  <p class="mb-1"><strong>Total Amount:</strong> <span class="fw-bold text-success">${totalAmount}</span></p>
+                  <p class="mb-1"><strong>Total Items:</strong> ${order.items.length}</p>
+                  <p class="mb-0"><strong>Payment:</strong> Cash on Delivery, ${escapeHtml(order.payment_status)}</p>
                 </div>
               </div>
-              ${order.status_remarks ? `<p class="mb-1 mt-2"><strong>Status Remarks:</strong> ${order.status_remarks}</p>` : ''}
-              ${order.remarks ? `<p class="mb-0"><strong>Remarks:</strong> ${order.remarks}</p>` : ''}
+              ${order.status_remarks ? `<p class="mb-1 mt-2"><strong>Status Remarks:</strong> ${escapeHtml(order.status_remarks)}</p>` : ''}
+              ${order.remarks ? `<p class="mb-0"><strong>Remarks:</strong> ${escapeHtml(order.remarks)}</p>` : ''}
             </div>
           </div>
 
@@ -228,8 +190,7 @@ export default function OrderList() {
                     <tr>
                       <th>Product Code</th>
                       <th>Product Name</th>
-                      <th>Category</th>
-                      <th>Subcategory</th>
+                      <th>Size</th>
                       <th class="text-center">Qty</th>
                       <th class="text-end">Price</th>
                       <th class="text-end">Total</th>
@@ -240,8 +201,8 @@ export default function OrderList() {
                   </tbody>
                   <tfoot class="table-dark">
                     <tr>
-                      <td colspan="6" class="text-end fw-bold">Grand Total:</td>
-                      <td class="text-end fw-bold">₹${totalAmount}</td>
+                      <td colspan="5" class="text-end fw-bold">Grand Total:</td>
+                      <td class="text-end fw-bold">${totalAmount}</td>
                     </tr>
                   </tfoot>
                 </table>
@@ -265,6 +226,15 @@ export default function OrderList() {
         <h2 className="mb-0">
           <i className="fas fa-shopping-cart me-2"></i>Order Management
         </h2>
+        <select
+          aria-label="Filter by status"
+          className="form-select w-auto ms-auto me-2"
+          value={filter.status}
+          onChange={(event) => setFilter({ status: event.target.value, page: 1 })}
+        >
+          <option value="">All statuses</option>
+          {STATUSES.map((status) => <option key={status}>{status}</option>)}
+        </select>
         <button 
           onClick={fetchOrders}
           className="btn btn-outline-primary"
@@ -282,6 +252,8 @@ export default function OrderList() {
           </div>
           <p className="mt-2 text-muted">Loading orders...</p>
         </div>
+      ) : error ? (
+        <div role="alert" className="alert alert-danger">{error.message}</div>
       ) : orders.length > 0 ? (
         <div className="table-responsive">
           <table className="table table-bordered table-hover align-middle">
@@ -299,39 +271,37 @@ export default function OrderList() {
             </thead>
             <tbody>
               {orders.map((order) => (
-                <tr key={order.order_id}>
+                <tr key={order.id}>
                   <td>
                     <strong className="text-primary">{order.order_code}</strong>
-                    {/* <br /> */}
-                    {/* <small className="text-muted">ID: {order.order_id}</small> */}
                   </td>
                   <td>
                     <div>
-                      <strong>{order.name}</strong>
+                      <strong>{order.customer.name}</strong>
                       <br />
-                      <small className="text-muted">{order.customer_code}</small>
-                      <br />
-                      <small className="text-muted">{order.city}, {order.district}</small>
+                      <small className="text-muted">{order.customer.city}, {order.customer.district}</small>
                     </div>
                   </td>
                   <td>
                     <div>
-                      <i className="fas fa-envelope me-1"></i>{order.email}
+                      <i className="fas fa-envelope me-1"></i>{order.customer.email}
                       <br />
-                      <i className="fas fa-phone me-1"></i>{order.phone}
+                      <i className="fas fa-phone me-1"></i>{order.customer.phone}
                     </div>
                   </td>
                   <td>
-                    <span>{new Date(order.order_date).toLocaleDateString()}</span>
+                    <span>{new Date(order.created_at).toLocaleDateString()}</span>
                     <br />
                     <small className="text-muted">
-                      {new Date(order.order_date).toLocaleTimeString()}
+                      {new Date(order.created_at).toLocaleTimeString()}
                     </small>
                   </td>
                   <td>
                     <span className={getStatusBadgeClass(order.status)}>
-                      {order.status?.toUpperCase()}
+                      {order.status}
                     </span>
+                    <br />
+                    <small className="text-muted">Payment: {order.payment_status}</small>
                   </td>
                   <td>
                     <span className="badge bg-info">
@@ -340,20 +310,20 @@ export default function OrderList() {
                   </td>
                   <td>
                     <strong className="text-success">
-                      ₹{calculateOrderTotal(order.items)}
+                      {formatPaise(order.total_paise)}
                     </strong>
                   </td>
                   <td>
                     <div className="btn-group-vertical" role="group">
                       <button
-                        onClick={() => handleViewOrder(order)}
+                        onClick={() => withOrder(order.id, handleViewOrder)}
                         className="btn btn-sm btn-outline-info mb-1"
                         title="View Order Details"
                       >
                         <i className="fas fa-eye me-1"></i>View
                       </button>
                       <button
-                        onClick={() => handleUpdateStatus(order)}
+                        onClick={() => withOrder(order.id, handleUpdateStatus)}
                         className="btn btn-sm btn-outline-warning"
                         title="Update Status"
                       >
@@ -371,12 +341,14 @@ export default function OrderList() {
           <div className="mb-3">
             <i className="fas fa-shopping-cart fa-4x text-muted"></i>
           </div>
-          <h4 className="text-muted">No Orders Generated Yet</h4>
+          <h4 className="text-muted">{filter.status ? `No ${filter.status} orders` : "No Orders Generated Yet"}</h4>
           <p className="text-muted">
             Orders will appear here once customers start placing orders.
           </p>
         </div>
       )}
+
+      {meta && <Pager meta={meta} onPage={(page) => setFilter({ ...filter, page })} />}
 
       {/* Summary Cards */}
       {orders.length > 0 && (
@@ -384,17 +356,17 @@ export default function OrderList() {
           <div className="col-md-3">
             <div className="card text-center border-primary">
               <div className="card-body">
-                <h5 className="card-title text-primary">Total Orders</h5>
-                <h3 className="text-primary">{orders.length}</h3>
+                <h5 className="card-title text-primary">{filter.status ? `${filter.status} Orders` : "Total Orders"}</h5>
+                <h3 className="text-primary">{meta.total}</h3>
               </div>
             </div>
           </div>
           <div className="col-md-3">
             <div className="card text-center border-warning">
               <div className="card-body">
-                <h5 className="card-title text-warning">Pending Orders</h5>
+                <h5 className="card-title text-warning">New Orders (this page)</h5>
                 <h3 className="text-warning">
-                  {orders.filter(order => order.status === 'pending').length}
+                  {onThisPage("PLACED").length}
                 </h3>
               </div>
             </div>
@@ -402,9 +374,9 @@ export default function OrderList() {
           <div className="col-md-3">
             <div className="card text-center border-success">
               <div className="card-body">
-                <h5 className="card-title text-success">Delivered Orders</h5>
+                <h5 className="card-title text-success">Delivered Orders (this page)</h5>
                 <h3 className="text-success">
-                  {orders.filter(order => order.status === 'delivered').length}
+                  {onThisPage("DELIVERED").length}
                 </h3>
               </div>
             </div>
@@ -412,11 +384,9 @@ export default function OrderList() {
           <div className="col-md-3">
             <div className="card text-center border-info">
               <div className="card-body">
-                <h5 className="card-title text-info">Total Revenue</h5>
+                <h5 className="card-title text-info">Delivered Revenue (this page)</h5>
                 <h3 className="text-info">
-                  ₹{orders.reduce((total, order) => 
-                    total + parseFloat(order.totalAmount), 0
-                  ).toFixed(2)}
+                  {formatPaise(onThisPage("DELIVERED").reduce((total, order) => total + order.total_paise, 0))}
                 </h3>
               </div>
             </div>
