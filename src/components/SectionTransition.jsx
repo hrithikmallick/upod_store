@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { part } from '../content.js';
 import { SECTIONS, sectionOf } from '../sections.js';
 import { SwitchContext, useSwitchSection } from '../switch.js';
 
@@ -71,7 +72,7 @@ export function SectionTransition({ children }) {
       {curtain && (
         <div className={'curtain curtain-' + curtain.phase} aria-hidden="true" data-testid="curtain">
           <div className="curtain-title">
-            <span className="curtain-brand">UPODHOUKON</span>
+            <span className="curtain-brand">{part('store-menu', 'header').brand}</span>
             <span className="curtain-rule" />
             <span className="curtain-mask"><span>{SECTIONS[curtain.section].name}</span></span>
           </div>
@@ -90,6 +91,13 @@ export function SectionLink({ section, to = '/' + section, ...props }) {
     switchTo(section, to);
   };
   return <Link to={to} onClick={onClick} {...props} />;
+}
+
+// A link typed in the admin panel: a page of the shop, or any other address.
+export function ContentLink({ to, ...props }) {
+  if (!to.startsWith('/')) return <a href={to} {...props} />;
+  const section = sectionOf(to);
+  return section ? <SectionLink section={section} to={to} {...props} /> : <Link to={to} {...props} />;
 }
 
 export function SectionSwitch() {

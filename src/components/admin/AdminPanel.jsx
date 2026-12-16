@@ -1,5 +1,5 @@
 import { createElement, useState, useEffect } from 'react';
-import { ArrowUpRight, Boxes, ClipboardList, Eye, EyeOff, Layers, LogOut, Mail } from 'lucide-react';
+import { ArrowUpRight, Boxes, ClipboardList, Eye, EyeOff, Image, Layers, LogOut, Mail, PanelsTopLeft } from 'lucide-react';
 import { Link, NavLink, Outlet, useMatch } from 'react-router-dom';
 import { api } from '../../api.js';
 import { StatePanel } from '../ShopUI.jsx';
@@ -9,6 +9,8 @@ const SECTIONS = [
   { to: '/admin/products', name: 'Product List', icon: Boxes, description: 'Manage product details, photos, prices and stock.' },
   { to: '/admin/orders', name: 'Go to Order List', icon: ClipboardList, description: 'Review orders and update fulfilment and payment status.' },
   { to: '/admin/categories', name: 'Categories', icon: Layers, description: 'Organise the collections shoppers browse.' },
+  { to: '/admin/content', name: 'Website content', icon: PanelsTopLeft, description: 'Change the texts, sections, menus and contact details of both websites.' },
+  { to: '/admin/media', name: 'Pictures', icon: Image, description: 'Upload, replace and delete the pictures used on the websites.' },
   { to: '/admin/messages', name: 'Contact messages', icon: Mail, description: 'Read messages received through the contact form.' },
 ];
 

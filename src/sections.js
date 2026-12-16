@@ -1,7 +1,10 @@
-// The two sides of the shop. Every shop address starts with one of these keys.
+import { part } from './content.js';
+
+// The two sides of the shop, each with the name, line and photo set in the admin panel.
+// Every shop address starts with one of these keys.
 export const SECTIONS = {
-  lifestyle: { name: 'Lifestyle', line: 'For your home, your kitchen and every day, with bags and accessories.' },
-  casual: { name: 'Casual Wear', line: 'Oversized tees, shirts, denim and sneakers.' },
+  get lifestyle() { return part('store-sides', 'lifestyle'); },
+  get casual() { return part('store-sides', 'casual'); },
 };
 
 const LAST = 'upod:section';

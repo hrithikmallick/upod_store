@@ -3,11 +3,13 @@ import { ArrowLeft, ArrowRight, ShoppingBag, Trash2 } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
 import { formatPaise } from '../api.js';
 import { lineKey, maxQuantity } from '../cart.js';
+import { part } from '../content.js';
 import ProductImage from './ProductImage.jsx';
 import { OrderTotals, PageHeading, Quantity, StatePanel } from './ShopUI.jsx';
 
 export default function CartPage({ cart: { items, notices, changeQuantity, remove, refresh, totalPaise } }) {
   const { section } = useParams();
+  const texts = part('store-texts', 'cart');
   const catalog = '/' + section + '/products/all';
 
   useEffect(() => { refresh(); }, [refresh]);
@@ -15,10 +17,10 @@ export default function CartPage({ cart: { items, notices, changeQuantity, remov
   return (
     <div className="shop-container page-spacing">
       <Link to={catalog} className="ui-link breadcrumb"><ArrowLeft size={16} aria-hidden="true" /> Continue Shopping</Link>
-      <PageHeading title="Your cart" />
+      <PageHeading title={texts.heading} />
       {!!notices.length && <ul className="shop-notice" role="status">{notices.map((notice) => <li key={notice}>{notice}</li>)}</ul>}
       {!items.length
-        ? <StatePanel title="Your cart is empty" message="Add something from the shop to get started." to={catalog} label="Browse products" />
+        ? <StatePanel title={texts.emptyHeading} message={texts.emptyText} to={catalog} label="Browse products" />
         : <div className="order-layout">
           <ul className="cart-items" aria-label="Cart items">
             {items.map((item) => {

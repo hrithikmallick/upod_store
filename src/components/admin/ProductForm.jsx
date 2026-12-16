@@ -6,29 +6,7 @@ import { api, toPaise } from "../../api.js";
 import { useApi } from "../../hooks.js";
 import { SECTIONS } from "../../sections.js";
 import ProductImage from "../ProductImage.jsx";
-
-const MAX_IMAGE_BYTES = 700_000;
-const MAX_IMAGE_SIDE = 1200;
-
-// Phone photos are several megabytes, so shrink them here before uploading.
-async function toJpeg(file) {
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new Error("That file is not an image this browser can read. Please use a JPEG, PNG or WebP.");
-  });
-  const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
-  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
-  const context = canvas.getContext("2d");
-  context.fillStyle = "#fff"; // JPEG has no transparency
-  context.fillRect(0, 0, canvas.width, canvas.height);
-  context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  for (const quality of [0.85, 0.7, 0.5, 0.3]) {
-    const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
-    if (blob && blob.size <= MAX_IMAGE_BYTES) return blob;
-  }
-  throw new Error("That image is too large even after shrinking. Please choose another one.");
-}
+import { toJpeg } from "./image.js";
 
 const rupees = (paise) => (paise / 100).toFixed(2);
 

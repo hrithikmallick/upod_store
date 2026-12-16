@@ -1,6 +1,17 @@
+import { Fragment, createElement } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { formatPaise } from '../api.js';
+
+// Text from the admin panel: a new line breaks the line, and *words* are emphasised.
+export function Rich({ text, as = 'em' }) {
+  return text.split('\n').map((line, row) => (
+    <Fragment key={row}>
+      {row > 0 && <br />}
+      {line.split('*').map((words, index) => (index % 2 ? createElement(as, { key: index }, words) : words))}
+    </Fragment>
+  ));
+}
 
 export function PageHeading({ eyebrow, title, description, children }) {
   return (

@@ -136,7 +136,7 @@ test('admin creates a product with a photo, edits it, hides and restores it, and
   await page.getByLabel('Discount Percentage (%)').fill('10');
   await page.getByLabel('Stock', { exact: true }).fill('3');
   await page.getByLabel('Emoji').fill('☕');
-  await page.getByLabel('Product Image').setInputFiles('src/assets/img/hero.jpg');
+  await page.getByLabel('Product Image').setInputFiles('public/img/hero.jpg');
   const upload = page.waitForRequest((request) => request.url().endsWith('/image'));
   await page.getByRole('button', { name: 'Save Product' }).click();
   const image = await upload;

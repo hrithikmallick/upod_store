@@ -2,16 +2,23 @@ import { useState } from "react";
 import Swal from "sweetalert2";
 
 import { api, escapeHtml, formatPaise } from "../../api.js";
-import { useApi } from "../../hooks.js";
+import { useApi, useDebounced } from "../../hooks.js";
 import { STATUS_LABELS } from "../../status.js";
 import Pager from "./Pager.jsx";
 
 const showError = (error) => Swal.fire("Error", escapeHtml([error.message, ...(error.fields ?? []).map((field) => field.message)].join(" ")), "error");
 
+const CUSTOMER_FIELDS = [
+  ["name", "Name"], ["phone", "Phone"], ["email", "Email"], ["address_line_1", "Address"], ["address_line_2", "Address, second line"],
+  ["landmark", "Landmark"], ["city", "City"], ["district", "District"], ["pincode", "PIN code"],
+];
+
 export default function OrderList() {
   const [filter, setFilter] = useState({ status: "", page: 1 });
+  const [search, setSearch] = useState("");
+  const query = useDebounced(search.trim());
   const { data, meta, error, loading: isLoading, reload: fetchOrders } = useApi(
-    `/admin/orders?page=${filter.page}&page_size=20${filter.status && `&status=${filter.status}`}`
+    `/admin/orders?page=${filter.page}&page_size=20${filter.status && `&status=${filter.status}`}${query && `&q=${encodeURIComponent(query)}`}`
   );
   const orders = data ?? [];
   const onThisPage = (status) => orders.filter((order) => order.status === status);
@@ -125,6 +132,37 @@ export default function OrderList() {
       }
       fetchOrders();
     }
+  };
+
+  // Correct a wrong phone number or address before the parcel leaves
+  const handleEditCustomer = async (order) => {
+    const { value: changes } = await Swal.fire({
+      titleText: `Edit customer details - ${order.order_code}`,
+      html: CUSTOMER_FIELDS.map(([name, label]) => `
+        <div class="mb-3 text-start">
+          <label for="customer-${name}" class="form-label">${label}</label>
+          <input id="customer-${name}" class="form-control" maxlength="1000" value="${escapeHtml(order.customer[name])}">
+        </div>`).join(""),
+      showCancelButton: true,
+      confirmButtonText: "Save details",
+      width: "600px",
+      showLoaderOnConfirm: true,
+      preConfirm: async () => {
+        const edited = Object.fromEntries(CUSTOMER_FIELDS
+          .map(([name]) => [name, document.getElementById(`customer-${name}`).value.trim()])
+          .filter(([name, value]) => value !== order.customer[name]));
+        if (!Object.keys(edited).length) return Swal.showValidationMessage("Nothing has been changed");
+        try {
+          await api(`/admin/orders/${order.id}/customer`, { method: "PATCH", body: edited });
+          return edited;
+        } catch (failure) {
+          return Swal.showValidationMessage(escapeHtml([failure.message, ...(failure.fields ?? []).map((field) => field.message)].join(" ")));
+        }
+      },
+    });
+    if (!changes) return;
+    Swal.fire("Success", "Customer details saved", "success");
+    fetchOrders();
   };
 
   // View order details
@@ -250,6 +288,15 @@ export default function OrderList() {
         <h2 className="mb-0">
           <i className="fas fa-shopping-cart me-2"></i>Order Management
         </h2>
+        <input
+          type="search"
+          aria-label="Search orders"
+          className="form-control w-auto"
+          placeholder="Order ID, name, phone or email"
+          maxLength={100}
+          value={search}
+          onChange={(event) => { setSearch(event.target.value); setFilter({ ...filter, page: 1 }); }}
+        />
         <select
           aria-label="Filter by status"
           className="form-select w-auto ms-auto me-2"
@@ -359,6 +406,9 @@ export default function OrderList() {
                       >
                         <i className="fas fa-edit me-1"></i>Update
                       </button>
+                      {["PLACED", "CONFIRMED", "PROCESSING"].includes(order.status) && (
+                        <button onClick={() => withOrder(order.id, handleEditCustomer)} className="btn btn-sm">Edit details</button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -372,7 +422,7 @@ export default function OrderList() {
           <div className="mb-3">
             <i className="fas fa-shopping-cart fa-4x text-muted"></i>
           </div>
-          <h4 className="text-muted">{filter.status ? `No ${STATUS_LABELS[filter.status]} orders` : "No Orders Generated Yet"}</h4>
+          <h4 className="text-muted">{query ? "No orders match your search" : filter.status ? `No ${STATUS_LABELS[filter.status]} orders` : "No Orders Generated Yet"}</h4>
           <p className="text-muted">
             Orders will appear here once customers start placing orders.
           </p>

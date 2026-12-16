@@ -3,29 +3,31 @@ import { Link } from 'react-router-dom';
 import { useApi } from '../hooks.js';
 import { SECTIONS, categoriesIn } from '../sections.js';
 import ImageCarousel from './ImageCarousel.jsx';
+import { ContentLink } from './SectionTransition.jsx';
+import Sections from './Sections.jsx';
 import { PageHeading, StatePanel } from './ShopUI.jsx';
-import pottery from '../assets/img/hero.jpg';
-import craft from '../assets/img/hero2.jpg';
-import textiles from '../assets/img/hero3.jpg';
 
-const photos = [pottery, craft, textiles];
 const icons = { 'home-garden': Sprout, 'personal-care': Leaf, kitchen: CookingPot, clothing: ShoppingBag };
 
-// The light side of the shop.
-export default function CategoriesPage() {
+function Intro({ section: { eyebrow, button, link, photos } }) {
+  return (
+    <div className="collection-heading">
+      <PageHeading eyebrow={eyebrow} title={SECTIONS.lifestyle.name} description={SECTIONS.lifestyle.line}>
+        {button && <ContentLink className="ui-button ui-primary" to={link}>{button} <ArrowRight size={17} aria-hidden="true" /></ContentLink>}
+      </PageHeading>
+      {photos.length > 0 && <ImageCarousel images={photos.map(({ photo }) => photo)} label="Upodhoukon collection photographs" />}
+    </div>
+  );
+}
+
+function Categories() {
   const { data, error, loading, reload } = useApi('/categories');
   const categories = categoriesIn(data ?? [], 'lifestyle');
   return (
-    <div className="shop-container page-spacing">
-      <div className="collection-heading">
-        <PageHeading eyebrow="Shop by category" title={SECTIONS.lifestyle.name} description={SECTIONS.lifestyle.line}>
-          <Link className="ui-button ui-primary" to="/lifestyle/products/all">View all products <ArrowRight size={17} aria-hidden="true" /></Link>
-        </PageHeading>
-        <ImageCarousel images={photos} label="Upodhoukon collection photographs" />
-      </div>
+    <>
       {loading && <StatePanel kind="loading" title="Loading categories…" />}
       {error && <StatePanel kind="error" title="Categories couldn’t load" message={error.message} action={reload} />}
-      {data && !categories.length && <StatePanel title="No categories available" to="/casual" label="Visit Casual Wear" />}
+      {data && !categories.length && <StatePanel title="No categories available" to="/casual" label={'Visit ' + SECTIONS.casual.name} />}
       <div className="category-directory">
         {categories.map((category) => {
           const Icon = icons[category.slug] || PackageOpen;
@@ -42,6 +44,11 @@ export default function CategoriesPage() {
           );
         })}
       </div>
-    </div>
+    </>
   );
+}
+
+// The light side of the shop.
+export default function CategoriesPage() {
+  return <div className="shop-container page-spacing"><Sections page="store-lifestyle" own={{ intro: Intro, categories: Categories }} /></div>;
 }

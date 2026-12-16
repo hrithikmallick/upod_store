@@ -34,6 +34,9 @@ const AdminProductList = lazy(() => import("./components/admin/ProductList.jsx")
 const AdminOrderList = lazy(() => import("./components/admin/OrderList.jsx"));
 const ContactMessages = lazy(() => import("./components/admin/ContactMessages.jsx"));
 const CategoryManager = lazy(() => import("./components/admin/CategoryManager.jsx"));
+const ContentList = lazy(() => import("./components/admin/ContentList.jsx"));
+const ContentEditor = lazy(() => import("./components/admin/ContentEditor.jsx"));
+const MediaLibrary = lazy(() => import("./components/admin/MediaLibrary.jsx"));
 
 const NotFound = () => (
   <div className="shop-container page-spacing"><StatePanel heading title="Page not found" to="/shop" label="Go to the shop" /></div>
@@ -119,6 +122,9 @@ const App = () => {
           />
           <Route path="orders" element={<AdminOrderList />} />
           <Route path="categories" element={<CategoryManager />} />
+          <Route path="content" element={<ContentList />} />
+          <Route path="content/:page" element={<ContentEditor />} />
+          <Route path="media" element={<MediaLibrary />} />
           <Route path="messages" element={<ContactMessages />} />
         </Route>
       </Routes>

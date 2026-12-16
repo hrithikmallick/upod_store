@@ -1,0 +1,201 @@
+{
+  "store-home": {
+    "sections": [
+      {
+        "id": "hero",
+        "type": "photoText",
+        "visible": true,
+        "eyebrow": "The Upodhoukon shop",
+        "heading": "Everyday goods,\n*rooted in tradition.*",
+        "text": "Explore the Upodhoukon collection for your home, your kitchen and the things you wear.",
+        "button": "Shop now",
+        "link": "/shop",
+        "secondButton": "Track an order",
+        "secondLink": "/track",
+        "photo": "/img/hero.jpg",
+        "photoAlt": "Hands shaping a clay pot on a pottery wheel"
+      },
+      {
+        "id": "services",
+        "type": "services",
+        "visible": true,
+        "items": [
+          {
+            "icon": "truck",
+            "text": "Free delivery"
+          },
+          {
+            "icon": "package",
+            "text": "Cash on Delivery"
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "type": "categories",
+        "visible": true,
+        "heading": "Shop by category",
+        "button": "View the whole shop",
+        "link": "/shop"
+      }
+    ]
+  },
+  "store-sides": {
+    "sections": [
+      {
+        "id": "lifestyle",
+        "type": "lifestyle",
+        "visible": true,
+        "name": "Lifestyle",
+        "line": "For your home, your kitchen and every day, with bags and accessories.",
+        "photo": "/img/hero.jpg"
+      },
+      {
+        "id": "casual",
+        "type": "casual",
+        "visible": true,
+        "name": "Casual Wear",
+        "line": "Oversized tees, shirts, denim and sneakers.",
+        "photo": "/img/lifestyle1.webp"
+      }
+    ]
+  },
+  "store-lifestyle": {
+    "sections": [
+      {
+        "id": "intro",
+        "type": "intro",
+        "visible": true,
+        "eyebrow": "Shop by category",
+        "button": "View all products",
+        "link": "/lifestyle/products/all",
+        "photos": [
+          {
+            "photo": "/img/hero.jpg"
+          },
+          {
+            "photo": "/img/hero2.jpg"
+          },
+          {
+            "photo": "/img/hero3.jpg"
+          }
+        ]
+      },
+      {
+        "id": "categories",
+        "type": "categories",
+        "visible": true
+      }
+    ]
+  },
+  "store-casual": {
+    "sections": [
+      {
+        "id": "intro",
+        "type": "intro",
+        "visible": true,
+        "button": "View all casual wear",
+        "link": "/casual/products/all",
+        "photo": "/img/lifestyle1.webp"
+      },
+      {
+        "id": "newest",
+        "type": "newest",
+        "visible": true,
+        "heading": "New in"
+      },
+      {
+        "id": "categories",
+        "type": "categories",
+        "visible": true
+      }
+    ]
+  },
+  "store-menu": {
+    "sections": [
+      {
+        "id": "header",
+        "type": "header",
+        "visible": true,
+        "brand": "UPODHOUKON",
+        "track": "Track order",
+        "cart": "Cart"
+      },
+      {
+        "id": "footer",
+        "type": "footer",
+        "visible": true,
+        "links": [
+          {
+            "label": "Lifestyle",
+            "link": "/lifestyle"
+          },
+          {
+            "label": "Casual Wear",
+            "link": "/casual"
+          },
+          {
+            "label": "Track order",
+            "link": "/track"
+          },
+          {
+            "label": "About Upodhoukon",
+            "link": "https://upodhoukon.com"
+          }
+        ],
+        "note": "Cash on Delivery"
+      }
+    ]
+  },
+  "store-texts": {
+    "sections": [
+      {
+        "id": "cart",
+        "type": "cart",
+        "visible": true,
+        "heading": "Your cart",
+        "emptyHeading": "Your cart is empty",
+        "emptyText": "Add something from the shop to get started."
+      },
+      {
+        "id": "checkout",
+        "type": "checkout",
+        "visible": true,
+        "heading": "Checkout",
+        "text": "Enter your delivery details to place your order.",
+        "payment": "*Cash on Delivery.* You pay in cash when your order arrives."
+      },
+      {
+        "id": "confirmation",
+        "type": "confirmation",
+        "visible": true,
+        "heading": "Order received",
+        "text": "The shop will confirm your order next. Keep your Order ID to follow it."
+      },
+      {
+        "id": "track",
+        "type": "track",
+        "visible": true,
+        "heading": "Track your order",
+        "text": "Enter the Order ID from your order confirmation.",
+        "placed": "We have your order. The shop still has to confirm it.",
+        "confirmed": "The shop has confirmed your order.",
+        "processing": "Your order is being prepared.",
+        "shipped": "Your order is on its way. Keep the cash ready.",
+        "delivered": "Your order was delivered.",
+        "cancelled": "This order was cancelled. Nothing is due."
+      }
+    ]
+  },
+  "settings": {
+    "sections": [
+      {
+        "id": "store",
+        "type": "store",
+        "visible": true,
+        "title": "Upodhoukon — Everyday goods rooted in tradition",
+        "description": "Shop the Upodhoukon collection for your home, kitchen and wardrobe. Cash on Delivery available."
+      }
+    ]
+  }
+}

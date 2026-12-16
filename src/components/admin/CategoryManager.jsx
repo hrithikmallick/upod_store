@@ -1,9 +1,12 @@
 import { useState } from 'react';
+import Swal from 'sweetalert2';
 import { api } from '../../api.js';
 import { useApi } from '../../hooks.js';
 import { SECTIONS } from '../../sections.js';
+import { ImageField, MoveButtons } from './Fields.jsx';
+import { moved } from './order.js';
 
-const EMPTY = { name: '', description: '', section: 'lifestyle' };
+const EMPTY = { name: '', description: '', section: 'lifestyle', image: '' };
 const label = (item) => item.name + (item.status === 'inactive' ? ' (inactive)' : '');
 
 export default function CategoryManager() {
@@ -21,7 +24,7 @@ export default function CategoryManager() {
   const select = (id) => {
     const item = entries.find((entry) => String(entry.id) === id);
     setEdit(id);
-    setForm(item ? { name: item.name, description: item.description ?? '', section: item.section ?? 'lifestyle' } : EMPTY);
+    setForm(item ? { name: item.name, description: item.description ?? '', section: item.section ?? 'lifestyle', image: item.image ?? '' } : EMPTY);
   };
 
   const save = async (method, url, body, done) => {
@@ -43,10 +46,10 @@ export default function CategoryManager() {
   const submit = (event) => {
     event.preventDefault();
     // The API does not return subcategory descriptions, so send one only when it was edited, never blank it.
-    const { name, description, section } = form;
-    const own = parent ? { category_id: Number(parent) } : { section };
+    const { name, description, section, image } = form;
+    const own = parent ? { category_id: Number(parent) } : { section, image };
     const edited = description !== (current?.description ?? '');
-    if (current) save('PATCH', `${path}/${edit}`, { name, ...(edited && { description }), ...(!parent && { section }) }, 'Category saved.');
+    if (current) save('PATCH', `${path}/${edit}`, { name, ...(edited && { description }), ...(!parent && { section, image }) }, 'Category saved.');
     else save('POST', path, { name, description, ...own }, 'Category created.');
   };
 
@@ -54,6 +57,16 @@ export default function CategoryManager() {
     const status = current.status === 'inactive' ? 'active' : 'inactive';
     save('PATCH', `${path}/${edit}`, { status }, `${current.name} is now ${status}.`);
   };
+
+  const remove = async () => {
+    const { isConfirmed } = await Swal.fire({
+      titleText: `Delete ${current.name}?`, text: 'You cannot undo this. A category with products or subcategories cannot be deleted.',
+      showCancelButton: true, confirmButtonText: 'Delete',
+    });
+    if (isConfirmed) save('DELETE', `${path}/${edit}`, undefined, `${current.name} was deleted.`);
+  };
+
+  const move = (from, to) => save('PUT', '/admin/categories/order', { ids: moved(categories, from, to).map(({ id }) => id) }, 'Order saved.');
 
   return (
     <section className="container py-3">
@@ -88,14 +101,28 @@ export default function CategoryManager() {
             {Object.entries(SECTIONS).map(([key, { name }]) => <option key={key} value={key}>{name}</option>)}
           </select>
         </label>}
+        {!parent && <ImageField id="category-image" label="Picture on the shop home page" value={form.image} optional
+          onChange={(image) => setForm((previous) => ({ ...previous, image }))} />}
         <button type="submit" className="btn btn-primary" disabled={busy || loading}>Save category</button>
         {current && (
           <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={toggle}>
             {current.status === 'inactive' ? 'Activate' : 'Deactivate'} {current.name}
           </button>
         )}
+        {current && <button type="button" className="btn btn-outline-danger" disabled={busy} onClick={remove}>Delete {current.name}</button>}
         {message && <p role="status">{message}</p>}
       </form>
+      {categories.length > 1 && <>
+        <h3>Order in the shop</h3>
+        <ol className="category-order" style={{ maxWidth: 480 }}>
+          {categories.map((item, index) => (
+            <li key={item.id} className="card">
+              <span>{label(item)} <small className="text-muted">{SECTIONS[item.section].name}</small></span>
+              <span className="d-flex"><MoveButtons name={item.name} index={index} count={categories.length} disabled={busy} onMove={(to) => move(index, to)} /></span>
+            </li>
+          ))}
+        </ol>
+      </>}
     </section>
   );
 }

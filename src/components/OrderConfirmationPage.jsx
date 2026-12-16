@@ -1,12 +1,14 @@
 import { Check, PackageCheck } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { formatPaise, orderToken } from '../api.js';
+import { part } from '../content.js';
 import { useApi } from '../hooks.js';
 import { STATUS_LABELS } from '../status.js';
 import { OrderTotals, StatePanel } from './ShopUI.jsx';
 
 export default function OrderConfirmationPage() {
   const { section } = useParams();
+  const texts = part('store-texts', 'confirmation');
   const [search] = useSearchParams();
   const code = search.get('order');
   const token = code && orderToken(code);
@@ -21,11 +23,11 @@ export default function OrderConfirmationPage() {
       {order && <section className="receipt-card" aria-labelledby="receipt-title">
         <header>
           <span className="receipt-icon"><Check size={26} aria-hidden="true" /></span>
-          <h1 id="receipt-title">Order received</h1>
+          <h1 id="receipt-title">{texts.heading}</h1>
           <p>Your Order ID is <strong className="receipt-code">{order.order_code}</strong></p>
           <p className="receipt-date">Placed on {new Date(order.created_at).toLocaleString('en-IN')}</p>
           <p className="receipt-status">Status: <strong>{STATUS_LABELS[order.status]}</strong></p>
-          {order.status === 'PLACED' && <p className="receipt-date">The shop will confirm your order next. Keep your Order ID to follow it.</p>}
+          {order.status === 'PLACED' && <p className="receipt-date">{texts.text}</p>}
         </header>
         <ul className="summary-items">
           {order.items.map((item) => (

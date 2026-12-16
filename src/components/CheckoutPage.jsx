@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { api, formatPaise, saveOrderToken } from "../api.js";
 import { lineKey } from "../cart.js";
+import { part } from "../content.js";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, PackageCheck } from "lucide-react";
-import { OrderTotals, PageHeading, StatePanel } from "./ShopUI.jsx";
+import { OrderTotals, PageHeading, Rich, StatePanel } from "./ShopUI.jsx";
 
 const PENDING = "upod:checkout";
 
@@ -29,6 +30,7 @@ async function idempotencyKey(order) {
 const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear } }) => {
   const navigate = useNavigate();
   const { section } = useParams();
+  const texts = part("store-texts", "checkout");
 
   const [customer, setCustomer] = useState({
     phone: "",
@@ -125,7 +127,7 @@ const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear
   return (
     <div className="shop-container page-spacing">
       <Link to={'/' + section + '/cart'} className="ui-link breadcrumb"><ArrowLeft size={16} aria-hidden="true" /> Back to cart</Link>
-      <PageHeading title="Checkout" description="Enter your delivery details to place your order." />
+      <PageHeading title={texts.heading} description={texts.text} />
       {!cart.length && <StatePanel title="Your cart is empty." message="Add an item to your cart before checking out."
         to={'/' + section + '/products/all'} label="Browse products" />}
       {error && <p className="shop-notice notice-error" role="alert" tabIndex={-1} ref={errorSummary}>{error}</p>}
@@ -152,7 +154,7 @@ const CheckoutPage = ({ cart: { items: cart, notices, totalPaise, refresh, clear
           </div>
           <div className="checkout-payment">
             <PackageCheck size={22} aria-hidden="true" />
-            <div><p><strong>Cash on Delivery.</strong> You pay in cash when your order arrives.</p>
+            <div><p><Rich text={texts.payment} as="strong" /></p>
               <p>Amount due: <strong>{formatPaise(totalPaise)}</strong></p></div>
           </div>
           <button type="submit" disabled={busy} className="ui-button ui-primary">
